@@ -4,6 +4,7 @@ Copyright © 2025 NAME HERE <EMAIL ADDRESS>
 package cmd
 
 import (
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -30,23 +31,9 @@ var rootCmd = &cobra.Command{
 			defer func() { _ = f.Close() }()
 		}
 
-		cfg := ui.Config{
-			ServerAddr: viper.GetString("host"),
-			APIKey:     viper.GetString("api_key"),
-		}
-
-		if viper.ConfigFileUsed() == "" {
-			fmt.Fprintln(os.Stderr, "error: no config file found — run 'chatatui init' first")
-			os.Exit(1)
-		}
-
-		if cfg.ServerAddr == "" {
-			fmt.Fprintln(os.Stderr, "error: 'host' not set — edit your config file to point at the server")
-			os.Exit(1)
-		}
-
-		if cfg.APIKey == "" {
-			fmt.Fprintln(os.Stderr, "error: 'api_key' not set — run 'chatatui register <name>' to register")
+		cfg, err := loadConfig()
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "error:", err)
 			os.Exit(1)
 		}
 
@@ -54,6 +41,27 @@ var rootCmd = &cobra.Command{
 			panic(err)
 		}
 	},
+}
+
+// loadConfig returns the client settings from the config file that initConfig read.
+func loadConfig() (ui.Config, error) {
+	path := viper.ConfigFileUsed()
+	if path == "" {
+		return ui.Config{}, errors.New("no config file found — run 'chatatui init' first")
+	}
+
+	cfg := ui.Config{
+		ServerAddr: viper.GetString("server_addr"),
+		APIKey:     viper.GetString("api_key"),
+	}
+	if cfg.ServerAddr == "" {
+		return ui.Config{}, fmt.Errorf("'server_addr' not set in %s (renamed from 'host') — set it to the server address", path)
+	}
+	// init cannot add a key to a config that exists, so register is the fix until #16 lands.
+	if cfg.APIKey == "" {
+		return ui.Config{}, fmt.Errorf("'api_key' not set in %s — run 'chatatui register <name>' to register", path)
+	}
+	return cfg, nil
 }
 
 func Execute() {

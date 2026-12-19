@@ -38,8 +38,8 @@ var initCmd = &cobra.Command{
 		const defaultConfig = `# chatatui configuration
 
 # Client settings
-host    = "https://a7d6-81-105-125-87.ngrok-free.app"
-api_key = ""
+server_addr = "https://a7d6-81-105-125-87.ngrok-free.app"
+api_key     = ""
 
 # Server settings
 [server]
@@ -62,7 +62,7 @@ default_channel       = "General"
 
 		fmt.Printf("config file created: %s\n", path)
 		fmt.Println("Next steps:")
-		fmt.Println("  1. Set host in the config file to point at the server")
+		fmt.Println("  1. Set server_addr in the config file to point at the server")
 		fmt.Println("  2. Register:          chatatui register <name>")
 		fmt.Println("  3. Start the client:  chatatui")
 	},
