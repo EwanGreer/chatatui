@@ -39,10 +39,8 @@ func (b *RedisBroker) Subscribe(ctx context.Context, roomID uuid.UUID) (<-chan [
 	go func() {
 		defer close(ch)
 		for msg := range pubsub.Channel() {
-			select {
-			case ch <- []byte(msg.Payload):
-			default:
-			}
+			// Block, not drop: go-redis then buffers behind us, and logs if it ever has to drop.
+			ch <- []byte(msg.Payload)
 		}
 	}()
 
@@ -56,4 +54,3 @@ func (b *RedisBroker) Subscribe(ctx context.Context, roomID uuid.UUID) (<-chan [
 func redisChannel(roomID uuid.UUID) string {
 	return "room:" + roomID.String()
 }
-
