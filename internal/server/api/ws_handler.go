@@ -18,9 +18,10 @@ type WSHandler struct {
 	hub                 *hub.Hub
 	svc                 ChatService
 	messageHistoryLimit int
+	newLimiter          func() hub.MessageLimiter
 }
 
-func NewWSHandler(h *hub.Hub, svc ChatService, messageHistoryLimit int) *WSHandler {
+func NewWSHandler(h *hub.Hub, svc ChatService, messageHistoryLimit int, newLimiter func() hub.MessageLimiter) *WSHandler {
 	go func() {
 		for {
 			time.Sleep(time.Second * 5)
@@ -32,6 +33,7 @@ func NewWSHandler(h *hub.Hub, svc ChatService, messageHistoryLimit int) *WSHandl
 		hub:                 h,
 		svc:                 svc,
 		messageHistoryLimit: messageHistoryLimit,
+		newLimiter:          newLimiter,
 	}
 }
 
@@ -90,7 +92,8 @@ func (h *WSHandler) Handle(w http.ResponseWriter, r *http.Request) {
 
 	h.sendHistory(client, roomInfo.ID)
 
-	client.Run(room, h.svc)
+	// shortcut: one limiter per connection, so a user with several connections gets several budgets; use a per-user limiter if that is abused.
+	client.Run(room, h.svc, h.newLimiter())
 }
 
 func (h *WSHandler) sendHistory(client *hub.Client, roomID uuid.UUID) {

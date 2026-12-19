@@ -50,6 +50,8 @@ message_history_limit = 50
 room_list_limit       = 100
 rate_limit_requests   = 100
 rate_limit_window_secs = 60
+message_rate_limit    = 10
+message_rate_window_secs = 5
 `
 
 		if err := os.WriteFile(path, []byte(defaultConfig), 0o600); err != nil {

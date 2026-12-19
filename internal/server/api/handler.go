@@ -5,6 +5,7 @@ import (
 
 	"github.com/EwanGreer/chatatui/internal/config"
 	"github.com/EwanGreer/chatatui/internal/middleware"
+	"github.com/EwanGreer/chatatui/internal/ratelimit"
 	"github.com/EwanGreer/chatatui/internal/server/hub"
 	"github.com/EwanGreer/chatatui/internal/service"
 	"github.com/go-chi/chi/v5"
@@ -37,6 +38,10 @@ func NewHandler(h *hub.Hub, users middleware.UserLookup, userStore UserStore, ro
 	r.Use(chimw.Recoverer)
 	r.Use(chimw.Heartbeat("/up"))
 
+	newLimiter := func() hub.MessageLimiter {
+		return ratelimit.NewFixedWindow(cfg.MessageRateLimit, time.Duration(cfg.MessageRateWindowSecs)*time.Second)
+	}
+
 	return &Handler{
 		Router:          r,
 		Hub:             h,
@@ -44,7 +49,7 @@ func NewHandler(h *hub.Hub, users middleware.UserLookup, userStore UserStore, ro
 		Config:          cfg,
 		RateLimiter:     rl,
 		userLookup:      users,
-		wsHandler:       NewWSHandler(h, svc, cfg.MessageHistoryLimit),
+		wsHandler:       NewWSHandler(h, svc, cfg.MessageHistoryLimit, newLimiter),
 		registerHandler: NewRegisterHandler(userStore),
 		roomsHandler:    NewRoomsHandler(roomStore, cfg.RoomListLimit),
 	}

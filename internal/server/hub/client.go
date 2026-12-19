@@ -18,6 +18,10 @@ type MessagePersister interface {
 	PersistMessage(content []byte, senderID, roomID uuid.UUID) (id uuid.UUID, createdAt time.Time, err error)
 }
 
+type MessageLimiter interface {
+	Allow() bool
+}
+
 type Client struct {
 	conn     *websocket.Conn
 	send     chan []byte
@@ -36,15 +40,15 @@ func NewClient(conn *websocket.Conn, userID, roomID uuid.UUID, username string) 
 	}
 }
 
-func (c *Client) Run(room *Room, persister MessagePersister) {
+func (c *Client) Run(room *Room, persister MessagePersister, limiter MessageLimiter) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
 	go c.writePump(ctx)
-	c.readPump(ctx, room, persister) // blocking
+	c.readPump(ctx, room, persister, limiter) // blocking
 }
 
-func (c *Client) readPump(ctx context.Context, room *Room, persister MessagePersister) {
+func (c *Client) readPump(ctx context.Context, room *Room, persister MessagePersister, limiter MessageLimiter) {
 	defer func() { _ = c.conn.CloseNow() }()
 
 	for {
@@ -53,15 +57,13 @@ func (c *Client) readPump(ctx context.Context, room *Room, persister MessagePers
 			return
 		}
 
+		if !limiter.Allow() {
+			c.sendError("rate limit exceeded, message not sent")
+			continue
+		}
+
 		if len(data) > limits.MaxMessageLength {
-			errWire := &WireMessage{
-				Type:      MessageTypeError,
-				Content:   fmt.Sprintf("message too long (max %d characters)", limits.MaxMessageLength),
-				Timestamp: time.Now(),
-			}
-			if errBytes, err := errWire.Marshal(); err == nil {
-				c.Send(errBytes)
-			}
+			c.sendError(fmt.Sprintf("message too long (max %d characters)", limits.MaxMessageLength))
 			continue
 		}
 
@@ -138,5 +140,12 @@ func (c *Client) SendRaw(msg []byte) {
 	case c.send <- msg:
 	default:
 		slog.Warn("client send buffer full, dropping message", "user_id", c.UserID, "room_id", c.RoomID)
+	}
+}
+
+func (c *Client) sendError(content string) {
+	wire := &WireMessage{Type: MessageTypeError, Content: content, Timestamp: time.Now()}
+	if b, err := wire.Marshal(); err == nil {
+		c.Send(b)
 	}
 }

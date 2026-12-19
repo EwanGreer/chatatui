@@ -3,13 +3,15 @@ package config
 import "github.com/spf13/viper"
 
 type ServerConfig struct {
-	Addr                string
-	DatabaseDSN         string
-	RedisURL            string
-	MessageHistoryLimit int
-	RoomListLimit       int
-	RateLimitRequests   int
-	RateLimitWindowSecs int
+	Addr                  string
+	DatabaseDSN           string
+	RedisURL              string
+	MessageHistoryLimit   int
+	RoomListLimit         int
+	RateLimitRequests     int
+	RateLimitWindowSecs   int
+	MessageRateLimit      int
+	MessageRateWindowSecs int
 }
 
 func LoadServerConfig() ServerConfig {
@@ -20,14 +22,18 @@ func LoadServerConfig() ServerConfig {
 	viper.SetDefault("server.room_list_limit", 100)
 	viper.SetDefault("server.rate_limit_requests", 100)
 	viper.SetDefault("server.rate_limit_window_secs", 60)
+	viper.SetDefault("server.message_rate_limit", 10)
+	viper.SetDefault("server.message_rate_window_secs", 5)
 
 	return ServerConfig{
-		Addr:                viper.GetString("server.addr"),
-		DatabaseDSN:         viper.GetString("server.database_dsn"),
-		RedisURL:            viper.GetString("server.redis_url"),
-		MessageHistoryLimit: viper.GetInt("server.message_history_limit"),
-		RoomListLimit:       viper.GetInt("server.room_list_limit"),
-		RateLimitRequests:   viper.GetInt("server.rate_limit_requests"),
-		RateLimitWindowSecs: viper.GetInt("server.rate_limit_window_secs"),
+		Addr:                  viper.GetString("server.addr"),
+		DatabaseDSN:           viper.GetString("server.database_dsn"),
+		RedisURL:              viper.GetString("server.redis_url"),
+		MessageHistoryLimit:   viper.GetInt("server.message_history_limit"),
+		RoomListLimit:         viper.GetInt("server.room_list_limit"),
+		RateLimitRequests:     viper.GetInt("server.rate_limit_requests"),
+		RateLimitWindowSecs:   viper.GetInt("server.rate_limit_window_secs"),
+		MessageRateLimit:      viper.GetInt("server.message_rate_limit"),
+		MessageRateWindowSecs: viper.GetInt("server.message_rate_window_secs"),
 	}
 }

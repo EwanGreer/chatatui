@@ -59,6 +59,9 @@ CLI subcommands (via `./bin/chatatui`):
 - **auth.go**: API-key bearer authentication
 - **ratelimit.go**: per-user Redis-backed rate limiting
 
+### Rate limit (`internal/ratelimit/`)
+- **fixed_window.go**: in-memory fixed-window limiter; the WebSocket handler gives each connection its own one, through the `hub.MessageLimiter` interface
+
 ### Client (`internal/client/ui/`)
 Bubble Tea model (`model.go`), commands (`commands.go`), update (`update.go`), view (`view.go`), styles (`styles.go`)
 
@@ -80,4 +83,4 @@ Cobra commands: `root.go` (TUI client), `init.go`, `register.go`, `serve.go`
 Config file: `$HOME/.chatatui.toml` (TOML format, loaded via Viper).
 
 - Client settings at the top level: `host`, `api_key`
-- Server settings under `[server]`: `addr`, `database_dsn`, `redis_url`, `message_history_limit`, `room_list_limit`, `rate_limit_requests`, `rate_limit_window_secs`
+- Server settings under `[server]`: `addr`, `database_dsn`, `redis_url`, `message_history_limit`, `room_list_limit`, `rate_limit_requests`, `rate_limit_window_secs`, `message_rate_limit`, `message_rate_window_secs` (WebSocket messages per connection)
