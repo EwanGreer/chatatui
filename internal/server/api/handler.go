@@ -1,6 +1,7 @@
 package api
 
 import (
+	"net/http"
 	"time"
 
 	"github.com/EwanGreer/chatatui/internal/config"
@@ -56,13 +57,21 @@ func NewHandler(h *hub.Hub, users middleware.UserLookup, userStore UserStore, ro
 }
 
 func (h *Handler) Routes() chi.Router {
+	h.Router.NotFound(func(w http.ResponseWriter, r *http.Request) {
+		writeError(w, http.StatusNotFound, "NOT_FOUND", "not found")
+	})
+	h.Router.MethodNotAllowed(func(w http.ResponseWriter, r *http.Request) {
+		writeError(w, http.StatusMethodNotAllowed, "METHOD_NOT_ALLOWED", "method not allowed")
+	})
+
 	h.Router.Post("/register", h.registerHandler.Handle)
 
 	h.Router.Group(func(r chi.Router) {
-		r.Use(
-			middleware.APIKeyAuth(h.userLookup),
-			h.RateLimiter.Middleware,
-		)
+		r.Use(middleware.APIKeyAuth(h.userLookup))
+		// nil when Redis was unreachable at startup: serve runs without rate limits.
+		if h.RateLimiter != nil {
+			r.Use(h.RateLimiter.Middleware)
+		}
 
 		r.Get("/rooms", h.roomsHandler.List)
 		r.Post("/rooms", h.roomsHandler.Create)

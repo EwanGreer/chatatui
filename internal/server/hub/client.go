@@ -86,18 +86,16 @@ func (c *Client) readPump(ctx context.Context, room *Room, persister MessagePers
 		msgID, createdAt, err := persister.PersistMessage(data, c.UserID, c.RoomID)
 		if err != nil {
 			slog.Error("failed to persist message", "error", err, "room_id", c.RoomID, "user_id", c.UserID)
+			c.sendError("failed to save message, message not sent")
+			continue
 		}
 
 		wire := &WireMessage{
-			Type:    MessageTypeChat,
-			ID:      msgID.String(),
-			Author:  c.Username,
-			Content: string(data),
-		}
-		if createdAt.IsZero() {
-			wire.Timestamp = time.Now()
-		} else {
-			wire.Timestamp = createdAt
+			Type:      MessageTypeChat,
+			ID:        msgID.String(),
+			Author:    c.Username,
+			Content:   string(data),
+			Timestamp: createdAt,
 		}
 
 		wireBytes, err := wire.Marshal()
