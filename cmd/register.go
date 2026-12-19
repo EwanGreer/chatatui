@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -74,11 +73,10 @@ func registerURL(host string) string {
 }
 
 func saveAPIKey(apiKey string) error {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return err
+	path := viper.ConfigFileUsed()
+	if path == "" {
+		return fmt.Errorf("config file not found")
 	}
-	path := filepath.Join(home, ".chatatui.toml")
 
 	content, err := os.ReadFile(path)
 	if err != nil {

@@ -66,7 +66,7 @@ func Execute() {
 func init() {
 	cobra.OnInitialize(initConfig)
 
-	rootCmd.PersistentFlags().StringVar(&cfgFile, "config", "", "config file (default is $HOME/.chatatui.yaml)")
+	rootCmd.PersistentFlags().StringVar(&cfgFile, "config", "", "config file (default is $HOME/.chatatui.toml)")
 }
 
 func initConfig() {
@@ -84,6 +84,27 @@ func initConfig() {
 	viper.AutomaticEnv()
 
 	if err := viper.ReadInConfig(); err != nil {
+		// Commands that need a config report a friendlier message; only fail
+		// hard for a malformed file or a missing --config path. The init
+		// command creates the file, so a missing path is expected there.
+		if isMissingConfigErr(err) && (cfgFile == "" || isInitCommand()) {
+			return
+		}
 		log.Fatal("could not load config", "error", err)
 	}
+}
+
+// isMissingConfigErr reports whether err means the config file does not exist.
+// With an explicit --config path viper returns a raw *fs.PathError, while the
+// search-based default returns viper.ConfigFileNotFoundError.
+func isMissingConfigErr(err error) bool {
+	if _, ok := err.(viper.ConfigFileNotFoundError); ok {
+		return true
+	}
+	return os.IsNotExist(err)
+}
+
+func isInitCommand() bool {
+	cmd, _, err := rootCmd.Find(os.Args[1:])
+	return err == nil && cmd.Name() == "init"
 }

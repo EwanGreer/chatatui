@@ -11,19 +11,28 @@ import (
 var initCmd = &cobra.Command{
 	Use:   "init",
 	Short: "Create a default config file",
-	Long:  `Creates ~/.chatatui.toml with default values if it does not already exist.`,
+	Long:  `Creates a config file with default values if it does not already exist. Uses --config if given, otherwise ~/.chatatui.toml.`,
 	Run: func(cmd *cobra.Command, args []string) {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "error: could not determine home directory: %v\n", err)
-			os.Exit(1)
+		path := cfgFile
+		if path == "" {
+			home, err := os.UserHomeDir()
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "error: could not determine home directory: %v\n", err)
+				os.Exit(1)
+			}
+			path = filepath.Join(home, ".chatatui.toml")
 		}
 
-		path := filepath.Join(home, ".chatatui.toml")
-
 		if _, err := os.Stat(path); err == nil {
-			fmt.Fprintf(os.Stderr, "config file already exists: %s\n", path)
-			os.Exit(1)
+			fmt.Fprintf(os.Stdout, "config file already exists: %s\n", path)
+			os.Exit(0)
+		}
+
+		if dir := filepath.Dir(path); dir != "." {
+			if err := os.MkdirAll(dir, 0o700); err != nil {
+				fmt.Fprintf(os.Stderr, "error: could not create directory: %v\n", err)
+				os.Exit(1)
+			}
 		}
 
 		const defaultConfig = `# chatatui configuration
