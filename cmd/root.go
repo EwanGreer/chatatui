@@ -89,6 +89,8 @@ func initConfig() {
 		viper.SetConfigName(".chatatui")
 	}
 
+	// Without a prefix, unrelated variables such as API_KEY or HOST override the config file.
+	viper.SetEnvPrefix("CHATATUI")
 	viper.AutomaticEnv()
 
 	if err := viper.ReadInConfig(); err != nil {
