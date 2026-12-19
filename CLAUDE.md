@@ -82,5 +82,5 @@ Cobra commands: `root.go` (TUI client), `init.go`, `register.go`, `serve.go`
 
 Config file: `$HOME/.chatatui.toml` (TOML format, loaded via Viper).
 
-- Client settings at the top level: `host`, `api_key`
+- Client settings at the top level: `server_addr`, `api_key`
 - Server settings under `[server]`: `addr`, `database_dsn`, `redis_url`, `message_history_limit`, `room_list_limit`, `rate_limit_requests`, `rate_limit_window_secs`, `message_rate_limit`, `message_rate_window_secs` (WebSocket messages per connection), `default_channel` (room created on `serve` if missing; default `General`)

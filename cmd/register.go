@@ -24,9 +24,9 @@ var registerCmd = &cobra.Command{
 			os.Exit(1)
 		}
 
-		host := viper.GetString("host")
+		host := viper.GetString("server_addr")
 		if host == "" {
-			fmt.Fprintln(os.Stderr, "error: 'host' not set in config — run 'chatatui init' first")
+			fmt.Fprintln(os.Stderr, "error: 'server_addr' not set in config — run 'chatatui init' first")
 			os.Exit(1)
 		}
 

@@ -43,8 +43,8 @@ Save the returned `api_key`.
 On each machine, create or edit `~/.chatatui.toml`:
 
 ```toml
-host    = "https://abc123.ngrok-free.app"
-api_key = "<key from step 3>"
+server_addr = "https://abc123.ngrok-free.app"
+api_key     = "<key from step 3>"
 ```
 
 ### 5. Run the client
