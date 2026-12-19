@@ -12,6 +12,7 @@ type ServerConfig struct {
 	RateLimitWindowSecs   int
 	MessageRateLimit      int
 	MessageRateWindowSecs int
+	DefaultChannel        string
 }
 
 func LoadServerConfig() ServerConfig {
@@ -24,6 +25,7 @@ func LoadServerConfig() ServerConfig {
 	viper.SetDefault("server.rate_limit_window_secs", 60)
 	viper.SetDefault("server.message_rate_limit", 10)
 	viper.SetDefault("server.message_rate_window_secs", 5)
+	viper.SetDefault("server.default_channel", "General")
 
 	return ServerConfig{
 		Addr:                  viper.GetString("server.addr"),
@@ -35,5 +37,6 @@ func LoadServerConfig() ServerConfig {
 		RateLimitWindowSecs:   viper.GetInt("server.rate_limit_window_secs"),
 		MessageRateLimit:      viper.GetInt("server.message_rate_limit"),
 		MessageRateWindowSecs: viper.GetInt("server.message_rate_window_secs"),
+		DefaultChannel:        viper.GetString("server.default_channel"),
 	}
 }

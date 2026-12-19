@@ -45,6 +45,12 @@ var serveCmd = &cobra.Command{
 			os.Exit(1)
 		}
 
+		if cfg.DefaultChannel == "" {
+			slog.Error("default channel is empty, skipping creation")
+		} else if _, err := database.Rooms().GetOrCreateByName(cfg.DefaultChannel); err != nil {
+			slog.Error("failed to create default channel", "channel", cfg.DefaultChannel, "error", err)
+		}
+
 		svc := service.NewChatService(database.Rooms(), database.Messages())
 		handler := api.NewHandler(hub.NewHub(), database.Users(), database.Users(), database.Rooms(), svc, cfg, rateLimiter)
 		srv := server.NewChatServer(handler, cfg.Addr, database)

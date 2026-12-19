@@ -52,6 +52,7 @@ rate_limit_requests   = 100
 rate_limit_window_secs = 60
 message_rate_limit    = 10
 message_rate_window_secs = 5
+default_channel       = "General"
 `
 
 		if err := os.WriteFile(path, []byte(defaultConfig), 0o600); err != nil {

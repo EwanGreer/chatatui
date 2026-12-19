@@ -213,6 +213,32 @@ func TestRoomRepository_List_RespectsLimit(t *testing.T) {
 	}
 }
 
+func TestRoomRepository_GetOrCreateByName(t *testing.T) {
+	truncate(t)
+	repo := NewRoomRepository(testDB)
+
+	first, err := repo.GetOrCreateByName("General")
+	if err != nil {
+		t.Fatalf("first GetOrCreateByName: %v", err)
+	}
+	if first.ID == (uuid.UUID{}) || first.Name != "General" {
+		t.Fatalf("expected created room General with ID, got %+v", first)
+	}
+
+	second, err := repo.GetOrCreateByName("General")
+	if err != nil {
+		t.Fatalf("second GetOrCreateByName: %v", err)
+	}
+	if second.ID != first.ID {
+		t.Errorf("expected existing room %s, got %s", first.ID, second.ID)
+	}
+
+	rooms, _ := repo.List(10, 0)
+	if len(rooms) != 1 {
+		t.Errorf("expected 1 room, got %d", len(rooms))
+	}
+}
+
 func TestRoomRepository_AddAndRemoveMember(t *testing.T) {
 	truncate(t)
 	u := createUser(t, "alice", HashAPIKey("k1"))

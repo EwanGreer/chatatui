@@ -29,6 +29,12 @@ func (r *RoomRepository) GetByID(id uuid.UUID) (*Room, error) {
 	return &room, err
 }
 
+func (r *RoomRepository) GetOrCreateByName(name string) (*Room, error) {
+	var room Room
+	err := r.db.FirstOrCreate(&room, Room{Name: name}).Error
+	return &room, err
+}
+
 func (r *RoomRepository) List(limit, offset int) ([]Room, error) {
 	var rooms []Room
 	err := r.db.Preload("Members").
