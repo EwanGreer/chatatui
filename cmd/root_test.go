@@ -61,3 +61,15 @@ func TestLoadConfig(t *testing.T) {
 		})
 	}
 }
+
+func TestLoadConfig_EnvOverridesNeedPrefix(t *testing.T) {
+	useConfig(t, "server_addr = \"localhost:8080\"\napi_key = \"file-key\"\n")
+	t.Setenv("SERVER_ADDR", "elsewhere:1")
+	t.Setenv("API_KEY", "another-tools-secret")
+	t.Setenv("CHATATUI_API_KEY", "env-key")
+
+	got, err := loadConfig()
+
+	require.NoError(t, err)
+	assert.Equal(t, ui.Config{ServerAddr: "localhost:8080", APIKey: "env-key"}, got)
+}
