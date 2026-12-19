@@ -4,6 +4,7 @@ DEBUG = 0
 
 [tools]
 "npm:wscat" = "latest"
+"pipx:pgcli" = "latest"
 go = "1.26"
 golangci-lint = "latest"
 
@@ -15,3 +16,7 @@ description = "build the application binary"
 run = "./bin/chatatui --config dev-config.toml"
 description = "run the build binary"
 depends = "build"
+
+[tasks.db]
+run = "pgcli postgres://root:password@localhost:5432/chatatui"
+description = "connect to the local database via pgcli"
