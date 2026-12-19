@@ -5,56 +5,79 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Project Overview
 
 Chatatui is a terminal-based real-time chat application built in Go. It consists of two components:
-- **Server**: WebSocket-based chat server with room support
+- **Server**: HTTP API (REST + WebSocket) with Postgres persistence and Redis-backed rate limiting
 - **Client**: Terminal UI client using Bubble Tea
 
 ## Commands
 
 ```bash
-# Run the TUI client
+# Build the binary to ./bin/chatatui
+mise run build
+
+# Run the TUI client (uses dev-config.toml)
 mise run dev
+
+# Run the TUI client with debug logging (creates debug.log)
+DEBUG=1 mise run dev
 
 # Start the chat server (listens on :8080)
 mise run dev serve
-
-# Build
-mise run build
-
-# Run with debug logging (creates debug.log)
-DEBUG=1 mise run dev
 ```
+
+CLI subcommands (via `./bin/chatatui`):
+- Root command runs the TUI client
+- `init` creates `~/.chatatui.toml`
+- `register <name>` registers a user and saves the API key to the config file
+- `serve` starts the server
 
 ## Architecture
 
 ### Server (`internal/server/`)
 - **server.go**: HTTP server wrapper with graceful shutdown
-- **api/handler.go**: Chi router setup with middleware (Logger, Recoverer, Heartbeat)
-- **api/ws_handler.go**: WebSocket endpoint handler at `/ws/{roomID}`
-- **hub/**: Real-time messaging core
-  - `hub.go`: Manages all rooms, thread-safe room creation/lookup
-  - `room.go`: Manages clients within a room, handles message broadcasting
-  - `client.go`: WebSocket client with read/write pumps and send channel
+- **api/**: Chi router and handlers
+  - `handler.go`: route setup and middleware wiring (Logger, Recoverer, Heartbeat, API-key auth, rate limiting)
+  - `register_handler.go`: `POST /register`
+  - `rooms_handler.go`: `GET /rooms`, `POST /rooms`
+  - `ws_handler.go`: `GET /ws/{roomID}` WebSocket endpoint
+  - `errors.go`: JSON error responses
+- **hub/**: in-memory real-time core
+  - `hub.go`: room registry
+  - `room.go`: per-room client management and message broadcast
+  - `client.go`: WebSocket read/write pumps per connection
+  - `message.go`: wire message types
+  - `broadcast_pool.go`: worker pool fan-out for large rooms
 
-### Client (`internal/client/`)
-- **ui/index.go**: Bubble Tea model (currently minimal scaffolding)
+### Service (`internal/service/`)
+- **chat.go**: business logic (rooms, members, message history, persistence)
 
 ### Repository (`internal/repository/`)
-- **sqlite.go**: GORM-based SQLite connection
-- **room.go**, **user.go**, **message.go**: Database models (not yet integrated with hub)
+- **postgres.go**: GORM Postgres connection and auto-migration
+- **models.go**: shared base model (UUIDv7, soft delete)
+- **user.go**, **room.go**, **message.go**: GORM models and repositories
+
+### Middleware (`internal/middleware/`)
+- **auth.go**: API-key bearer authentication
+- **ratelimit.go**: per-user Redis-backed rate limiting
+
+### Client (`internal/client/ui/`)
+Bubble Tea model (`model.go`), commands (`commands.go`), update (`update.go`), view (`view.go`), styles (`styles.go`)
 
 ### CLI (`cmd/`)
-Uses Cobra for commands:
-- Root command runs the TUI client
-- `serve` subcommand starts the server
+Cobra commands: `root.go` (TUI client), `init.go`, `register.go`, `serve.go`
 
 ## Key Dependencies
 
-- **github.com/charmbracelet/bubbletea**: TUI framework
+- **github.com/charmbracelet/bubbletea** (+ `bubbles`, `lipgloss`): TUI framework
 - **github.com/go-chi/chi/v5**: HTTP router
 - **github.com/coder/websocket**: WebSocket library
-- **gorm.io/gorm** + **gorm.io/driver/sqlite**: ORM and database
+- **gorm.io/gorm** + **gorm.io/driver/postgres**: ORM and database
+- **github.com/redis/go-redis/v9** + **github.com/EwanGreer/cache**: rate limiting
 - **github.com/spf13/cobra** + **github.com/spf13/viper**: CLI and config
+- **github.com/testcontainers/testcontainers-go/modules/postgres**: integration tests
 
 ## Configuration
 
-Config file: `$HOME/.chatatui.toml` (TOML format, loaded via Viper)
+Config file: `$HOME/.chatatui.toml` (TOML format, loaded via Viper).
+
+- Client settings at the top level: `host`, `api_key`
+- Server settings under `[server]`: `addr`, `database_dsn`, `redis_url`, `message_history_limit`, `room_list_limit`, `rate_limit_requests`, `rate_limit_window_secs`

@@ -1,11 +1,11 @@
-FROM golang:1.25 AS base
+FROM golang:1.26 AS base
 
 WORKDIR /app
 
 COPY go.mod go.sum ./
 RUN go mod download
 
-COPY *.go *.toml *.sh ./
+COPY . .
 
 FROM base AS builder
 
@@ -27,6 +27,6 @@ FROM base AS development
 WORKDIR /app
 
 RUN go install github.com/air-verse/air@v1.63.0 && \
-  go install github.com/go-delve/delve/cmd/dlv@v1.25.2
+  go install github.com/go-delve/delve/cmd/dlv@v1.28.0
 
 ENTRYPOINT [ "./docker-entrypoint.sh" ]

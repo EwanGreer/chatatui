@@ -9,7 +9,7 @@ sequenceDiagram
     participant SRV as WS Handler (server)
     participant HUB as Hub
     participant ROOM as Room
-    participant DB as SQLite / Postgres
+    participant DB as Postgres
 
     %% Boot
     Note over TUI: Init()
@@ -20,15 +20,15 @@ sequenceDiagram
     %% Join room (auto on first load)
     TUI->>WS: websocket.Dial ws://.../ws/{roomID}
     WS->>SRV: HTTP Upgrade → WebSocket
-    SRV->>DB: GetOrCreateByUUID(roomUUID)
-    DB-->>SRV: dbRoom
-    SRV->>HUB: GetOrCreateRoom(roomUUID)
+    SRV->>DB: GetRoom(roomUUID) [service → repo GetByID]
+    DB-->>SRV: dbRoom (404 if missing)
+    SRV->>HUB: GetRoom(roomUUID) or CreateRoom(roomUUID)
     HUB-->>SRV: *Room
     SRV->>DB: AddMember(dbRoom.ID, user.ID)
     SRV->>ROOM: Add(client)
-    SRV->>DB: Messages().GetByRoom() (history)
+    SRV->>DB: GetMessageHistory(roomID, limit, 0)
     DB-->>SRV: []Message (newest N)
-    SRV-->>WS: SendRaw(wireMessage) × N  [history replay]
+    SRV-->>WS: SendRaw(wireMessage) × N  [history replay, oldest first]
     WS-->>TUI: connectedMsg{roomID, conn}
     TUI->>TUI: listenForMessages() loop starts
 
@@ -49,7 +49,7 @@ sequenceDiagram
     TUI->>TUI: append "You: …" locally, re-render
 
     WS->>SRV: readPump receives frame
-    SRV->>DB: Messages().Create(msg)
+    SRV->>DB: PersistMessage → Messages().Create(msg)
     DB-->>SRV: msg.UUID, CreatedAt
     SRV->>SRV: wrap in WireMessage{type:"chat", author, content, timestamp}
     SRV->>ROOM: Broadcast(wireBytes, sender)
