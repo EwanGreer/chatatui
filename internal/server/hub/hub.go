@@ -1,13 +1,10 @@
 package hub
 
 import (
-	"errors"
 	"sync"
 
 	"github.com/google/uuid"
 )
-
-var ErrRoomNotFound = errors.New("room not found")
 
 type Hub struct {
 	Rooms map[uuid.UUID]*Room // TODO: this should be redis
@@ -20,44 +17,33 @@ func NewHub() *Hub {
 	}
 }
 
-func (h *Hub) CreateRoom(roomUUID uuid.UUID) (*Room, error) {
+// Join and Leave change room membership and the room map under one hub lock,
+// so a new client cannot join a room that the last leaver is unmapping.
+func (h *Hub) Join(roomID uuid.UUID, c *Client) *Room {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
-	room := NewRoom()
-	room.ID = roomUUID
-
-	h.Rooms[roomUUID] = room
-
-	return room, nil
-}
-
-func (h *Hub) GetRoom(roomUUID uuid.UUID) (*Room, error) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-
-	room, ok := h.Rooms[roomUUID]
+	room, ok := h.Rooms[roomID]
 	if !ok {
-		return nil, ErrRoomNotFound
+		room = NewRoom()
+		room.ID = roomID
+		h.Rooms[roomID] = room
 	}
 
-	return room, nil
+	room.Add(c)
+
+	return room
 }
 
-func (h *Hub) Add(room *Room) {
+func (h *Hub) Leave(room *Room, c *Client) {
 	h.mu.Lock()
-	h.Rooms[room.ID] = room
-	h.mu.Unlock()
-}
-
-func (h *Hub) Remove(roomID uuid.UUID) {
-	h.mu.Lock()
-	room := h.Rooms[roomID]
-	delete(h.Rooms, roomID)
+	empty := room.Remove(c) == 0
+	if empty {
+		delete(h.Rooms, room.ID)
+	}
 	h.mu.Unlock()
 
-	// Clean up worker pool if room exists
-	if room != nil {
+	if empty {
 		room.Shutdown()
 	}
 }

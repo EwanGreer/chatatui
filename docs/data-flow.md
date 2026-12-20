@@ -22,10 +22,9 @@ sequenceDiagram
     WS->>SRV: HTTP Upgrade → WebSocket
     SRV->>DB: GetRoom(roomUUID) [service → repo GetByID]
     DB-->>SRV: dbRoom (404 if missing)
-    SRV->>HUB: GetRoom(roomUUID) or CreateRoom(roomUUID)
-    HUB-->>SRV: *Room
     SRV->>DB: AddMember(dbRoom.ID, user.ID)
-    SRV->>ROOM: Add(client)
+    SRV->>HUB: Join(roomUUID, client)
+    HUB-->>SRV: *Room
     SRV->>DB: GetMessageHistory(roomID, limit, 0)
     DB-->>SRV: []Message (newest N)
     SRV-->>WS: SendRaw(wireMessage) × N  [history replay, oldest first]

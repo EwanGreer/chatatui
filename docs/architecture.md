@@ -29,10 +29,9 @@ sequenceDiagram
     Client->>API: WS /ws/{roomID} (API key header)
     API->>DB: GetRoom(roomID)
     DB-->>API: Room
-    API->>Hub: GetRoom(roomID) or CreateRoom(roomID)
-    Hub-->>API: Room
     API->>DB: AddMember(room, user)
-    API->>Room: Add(client)
+    API->>Hub: Join(roomID, client)
+    Hub-->>API: Room
     API->>DB: GetMessageHistory(roomID, limit)
     DB-->>API: Messages
     API-->>Client: Historical messages
@@ -44,8 +43,9 @@ sequenceDiagram
     Room-->>Client: Message (to other clients)
 
     Note over Client,DB: Disconnect
-    Client->>Room: Close WebSocket
-    Room->>Room: Remove(client)
+    Client->>API: Close WebSocket
+    API->>Hub: Leave(room, client)
+    Hub->>Hub: Last client gone: delete room, stop its worker pool
 ```
 
 ## Components

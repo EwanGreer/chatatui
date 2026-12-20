@@ -49,31 +49,19 @@ func (r *Room) activatePool() {
 	slog.Info("activated broadcast pool", "room_id", r.ID, "workers", r.workerCount)
 }
 
-func (r *Room) Remove(c *Client) {
+func (r *Room) Remove(c *Client) int {
 	r.mu.Lock()
+	defer r.mu.Unlock()
+
 	delete(r.clients, c)
 	close(c.send)
-	r.mu.Unlock()
+
+	return len(r.clients)
 }
 
 func (r *Room) Broadcast(msg []byte, sender *Client) {
 	r.mu.RLock()
-	poolEnabled := r.broadcastPool != nil
-
-	if !poolEnabled {
-		clientSnapshot := make([]*Client, 0, len(r.clients))
-		for client := range r.clients {
-			if client != sender {
-				clientSnapshot = append(clientSnapshot, client)
-			}
-		}
-		r.mu.RUnlock()
-		for _, client := range clientSnapshot {
-			client.SendRaw(msg)
-		}
-		return
-	}
-
+	pool := r.broadcastPool
 	clientSnapshot := make([]*Client, 0, len(r.clients))
 	for client := range r.clients {
 		if client != sender {
@@ -82,17 +70,31 @@ func (r *Room) Broadcast(msg []byte, sender *Client) {
 	}
 	r.mu.RUnlock()
 
+	if pool == nil {
+		for _, client := range clientSnapshot {
+			client.SendRaw(msg)
+		}
+		return
+	}
+
 	// Submit to worker pool (non-blocking)
 	job := &broadcastJob{
 		message: msg,
 		clients: clientSnapshot,
 	}
-	r.broadcastPool.Submit(job)
+	pool.Submit(job)
 }
 
 // Shutdown gracefully shuts down the room and its worker pool
 func (r *Room) Shutdown() {
-	if r.broadcastPool != nil {
-		r.broadcastPool.Shutdown()
+	// Taking the pool out makes a second call a no-op: Hub.Shutdown and Hub.Leave can both reach
+	// the same room, and closing the worker channels twice panics.
+	r.mu.Lock()
+	pool := r.broadcastPool
+	r.broadcastPool = nil
+	r.mu.Unlock()
+
+	if pool != nil {
+		pool.Shutdown()
 	}
 }
