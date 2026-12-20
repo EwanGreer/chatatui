@@ -83,6 +83,7 @@ func (c *Client) readPump(ctx context.Context, room *Room, persister MessagePers
 			continue
 		}
 
+		// Persist first so no client gets an unsaved message; with one server, a crash here closes every connection and the reconnect replays history.
 		msgID, createdAt, err := persister.PersistMessage(data, c.UserID, c.RoomID)
 		if err != nil {
 			slog.Error("failed to persist message", "error", err, "room_id", c.RoomID, "user_id", c.UserID)
