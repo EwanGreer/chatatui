@@ -28,3 +28,14 @@ func TestClient_UnsavedMessageIsReportedNotBroadcast(t *testing.T) {
 	assert.Equal(t, "saved", readWire(t, receiver).Content)
 	assert.Equal(t, MessageTypeError, readWire(t, sender).Type)
 }
+
+func TestClient_SenderReceivesOwnMessage(t *testing.T) {
+	sender := joinRoom(t, persistFunc(func([]byte) error { return nil }), 1)[0]
+
+	require.NoError(t, sender.Write(context.Background(), websocket.MessageText, []byte("hello")))
+
+	msg := readWire(t, sender)
+	assert.Equal(t, MessageTypeChat, msg.Type)
+	assert.Equal(t, "user", msg.Author)
+	assert.Equal(t, "hello", msg.Content)
+}

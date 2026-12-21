@@ -1,7 +1,7 @@
 package ui
 
 import (
-	"fmt"
+	"slices"
 	"sort"
 	"time"
 
@@ -71,13 +71,13 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.state = connStateConnected
 		m.reconnectDelay = time.Second
 		m.err = nil
-		m.messages = []string{}
+		m.messages = []incomingMsg{}
 		m.updateViewportContent()
 		return m, m.listenForMessages()
 
 	case incomingMsg:
 		delete(m.typingUsers, msg.author)
-		m.messages = append(m.messages, msg.formatted)
+		m.addMessage(msg)
 		m.updateViewportContent()
 		m.viewport.GotoBottom()
 		return m, m.listenForMessages()
@@ -169,9 +169,6 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if m.focus == focusInput && m.input.Value() != "" && m.conn != nil {
 				text := m.input.Value()
 				m.input.Reset()
-				m.messages = append(m.messages, fmt.Sprintf("%s You: %s", time.Now().Local().Format("15:04"), text))
-				m.updateViewportContent()
-				m.viewport.GotoBottom()
 				return m, sendMessageCmd(m.conn, text)
 			}
 		case "up", "k":
@@ -252,6 +249,21 @@ func (m *Model) shouldSendTyping() bool {
 		return false
 	}
 	return m.input.Value() != ""
+}
+
+// The server can deliver chat messages out of order, and the history sent on join can repeat a live one,
+// so they are placed by ID (UUIDv7, which sorts by creation time) and repeats are dropped.
+func (m *Model) addMessage(msg incomingMsg) {
+	i := len(m.messages)
+	if msg.id != "" {
+		for i > 0 && m.messages[i-1].id > msg.id {
+			i--
+		}
+		if i > 0 && m.messages[i-1].id == msg.id {
+			return
+		}
+	}
+	m.messages = slices.Insert(m.messages, i, msg)
 }
 
 func (m *Model) setFocus(f focus) {

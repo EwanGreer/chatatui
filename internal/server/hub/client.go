@@ -105,7 +105,8 @@ func (c *Client) readPump(ctx context.Context, room *Room, persister MessagePers
 			continue
 		}
 
-		room.Broadcast(wireBytes, c)
+		// The sender gets its own message too: the client shows a message only from the server, so it looks the same live as in history.
+		room.Broadcast(wireBytes, nil)
 	}
 }
 

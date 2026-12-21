@@ -45,7 +45,7 @@ type Model struct {
 	input           textinput.Model
 	createRoomInput textinput.Model
 	rooms           []Room
-	messages        []string
+	messages        []incomingMsg
 	focus           focus
 	width           int
 	height          int
@@ -73,6 +73,7 @@ type (
 )
 
 type incomingMsg struct {
+	id        string
 	formatted string
 	author    string
 }
@@ -103,7 +104,7 @@ func NewModel(cfg Config) *Model {
 		input:           ti,
 		createRoomInput: createInput,
 		rooms:           []Room{},
-		messages:        []string{},
+		messages:        []incomingMsg{},
 		focus:           focusInput,
 		reconnectDelay:  time.Second,
 		typingUsers:     make(map[string]time.Time),

@@ -1,8 +1,8 @@
 # chatatui configuration
 
 # Client settings
-server_addr = "https://a7d6-81-105-125-87.ngrok-free.app"
-api_key     = ""
+server_addr = "localhost:8080"
+api_key = "3c7e4a64d13f1657a3927d1882f9c4156534625a897b7d1213186f735701c5dc"
 
 # Server settings
 [server]

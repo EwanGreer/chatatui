@@ -135,7 +135,7 @@ func (m Model) renderMain() string {
 func (m *Model) updateViewportContent() {
 	var content strings.Builder
 	for _, msg := range m.messages {
-		content.WriteString(msg + "\n")
+		content.WriteString(msg.formatted + "\n")
 	}
 	m.viewport.SetContent(content.String())
 }

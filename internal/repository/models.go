@@ -16,6 +16,7 @@ type BaseModel struct {
 
 func (b *BaseModel) BeforeCreate(tx *gorm.DB) error {
 	if b.ID == uuid.Nil {
+		// Keep these time-ordered: the client orders chat messages by ID.
 		id, err := uuid.NewV7()
 		if err != nil {
 			return err

@@ -131,7 +131,7 @@ func (m *Model) listenForMessages() tea.Cmd {
 			if wire.Type == hub.MessageTypeTyping.String() {
 				return typingMsg(wire.Author)
 			}
-			return incomingMsg{formatted: formatWireMessage(data), author: wire.Author}
+			return incomingMsg{id: wire.ID, formatted: formatWireMessage(data), author: wire.Author}
 		}
 
 		return incomingMsg{formatted: string(data)}
