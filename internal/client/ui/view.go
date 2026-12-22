@@ -7,15 +7,16 @@ import (
 	"strings"
 	"time"
 
+	"charm.land/lipgloss/v2"
 	"github.com/EwanGreer/chatatui/internal/limits"
 	"github.com/EwanGreer/chatatui/internal/server/hub"
-	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 )
 
+// Bubble Tea v1 writes the view as it is, so lipgloss.Sprint fits the colours to the terminal and to NO_COLOR.
 func (m Model) View() string {
 	if !m.ready {
-		return styleMuted.Render("Loading...")
+		return lipgloss.Sprint(styleMuted.Render("Loading..."))
 	}
 
 	sidebar := m.renderSidebar()
@@ -28,8 +29,8 @@ func (m Model) View() string {
 	appStyle := lipgloss.NewStyle().
 		Border(lipgloss.RoundedBorder()).
 		BorderForeground(colorMuted).
-		Width(m.width - 2).
-		Height(m.height - 2)
+		Width(m.width).
+		Height(m.height)
 
 	view := appStyle.Render(lipgloss.JoinVertical(lipgloss.Left, content, help))
 
@@ -41,7 +42,7 @@ func (m Model) View() string {
 		view = m.renderProfilePage()
 	}
 
-	return view
+	return lipgloss.Sprint(view)
 }
 
 func (m Model) renderSidebar() string {
@@ -49,7 +50,7 @@ func (m Model) renderSidebar() string {
 	innerHeight := m.height - layoutOuterChrome - layoutHelpBarHeight
 
 	style := lipgloss.NewStyle().
-		Width(width).
+		Width(width+layoutSidebarDivider).
 		Height(innerHeight).
 		BorderStyle(lipgloss.RoundedBorder()).
 		BorderRight(true).
@@ -199,7 +200,7 @@ func (m Model) renderProfilePage() string {
 		Border(lipgloss.RoundedBorder()).
 		BorderForeground(colorFocus).
 		Padding(1, 2).
-		Width(60).
+		Width(62).
 		Render(lipgloss.JoinVertical(lipgloss.Left, rows...))
 
 	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, page)

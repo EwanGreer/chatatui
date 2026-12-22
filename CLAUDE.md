@@ -72,7 +72,8 @@ Cobra commands: `root.go` (TUI client), `init.go`, `register.go`, `serve.go`
 
 ## Key Dependencies
 
-- **github.com/charmbracelet/bubbletea** (+ `bubbles`, `lipgloss`): TUI framework
+- **github.com/charmbracelet/bubbletea** (+ `bubbles`): TUI framework, v1
+- **charm.land/lipgloss/v2**: styles. Bubbles v0.21 style fields take Lip Gloss v1 styles, so `model.go` also imports v1 for `textinput.PromptStyle`
 - **github.com/go-chi/chi/v5**: HTTP router
 - **github.com/coder/websocket**: WebSocket library
 - **gorm.io/gorm** + **gorm.io/driver/postgres**: ORM and database

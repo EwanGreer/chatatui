@@ -4,10 +4,11 @@ import (
 	"strings"
 	"time"
 
+	"charm.land/lipgloss/v2"
 	"github.com/EwanGreer/chatatui/internal/limits"
 	"github.com/charmbracelet/bubbles/textinput"
 	"github.com/charmbracelet/bubbles/viewport"
-	"github.com/charmbracelet/lipgloss"
+	lipglossv1 "github.com/charmbracelet/lipgloss"
 	"github.com/coder/websocket"
 )
 
@@ -119,9 +120,10 @@ func NewModel(cfg Config) *Model {
 	createInput := textinput.New()
 	createInput.Placeholder = "Enter room name..."
 	createInput.CharLimit = limits.MaxRoomNameLength
-	createInput.PromptStyle = styleBold
+	// Bubbles v0.21 takes a Lip Gloss v1 style here; use styleBold again when Bubbles moves to v2.
+	createInput.PromptStyle = lipglossv1.NewStyle().Bold(true)
 	// Fill the modal's inner width; the cursor takes one more cell after the text.
-	createInput.Width = styleModal.GetWidth() - styleModal.GetHorizontalPadding() - lipgloss.Width(createInput.Prompt) - 1
+	createInput.Width = styleModal.GetWidth() - styleModal.GetHorizontalFrameSize() - lipgloss.Width(createInput.Prompt) - 1
 
 	profileInputs := make([]textinput.Model, len(profileFields))
 	for i, f := range profileFields {

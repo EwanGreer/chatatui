@@ -1,6 +1,6 @@
 package ui
 
-import "github.com/charmbracelet/lipgloss"
+import "charm.land/lipgloss/v2"
 
 // Layout constants.
 const (
@@ -19,12 +19,12 @@ const (
 )
 
 // Color palette.
-const (
-	colorFocus   lipgloss.Color = "62"  // active/focused element
-	colorMuted   lipgloss.Color = "240" // inactive borders, muted text
-	colorSuccess lipgloss.Color = "40"  // connected state
-	colorWarning lipgloss.Color = "220" // reconnecting, warnings
-	colorError   lipgloss.Color = "196" // errors
+var (
+	colorFocus   = lipgloss.Color("62")  // active/focused element
+	colorMuted   = lipgloss.Color("240") // inactive borders, muted text
+	colorSuccess = lipgloss.Color("40")  // connected state
+	colorWarning = lipgloss.Color("220") // reconnecting, warnings
+	colorError   = lipgloss.Color("196") // errors
 )
 
 // Static styles — defined once, not recreated on every render.
@@ -47,7 +47,7 @@ var (
 			Border(lipgloss.RoundedBorder()).
 			BorderForeground(colorMuted).
 			Padding(1, 2).
-			Width(40)
+			Width(42)
 	styleModalTitle = lipgloss.NewStyle().Foreground(colorFocus).Bold(true)
 	styleModalHelp  = lipgloss.NewStyle().Foreground(colorMuted)
 )

@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"charm.land/lipgloss/v2"
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -79,7 +79,7 @@ func TestProfilePage_ShowsServerError(t *testing.T) {
 func TestCreateRoomModal_InputFillsModal(t *testing.T) {
 	m := *NewModel(Config{})
 	m.setFocus(focusCreateRoom)
-	inner := styleModal.GetWidth() - styleModal.GetHorizontalPadding()
+	inner := styleModal.GetWidth() - styleModal.GetHorizontalFrameSize()
 
 	assert.Equal(t, inner, lipgloss.Width(m.createRoomInput.View()), "placeholder")
 	m, _ = update(t, m, runes("general"))
