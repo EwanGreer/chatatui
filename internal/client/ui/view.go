@@ -138,7 +138,8 @@ func (m Model) renderMain() string {
 func (m *Model) updateViewportContent() {
 	var content strings.Builder
 	for _, msg := range m.messages {
-		content.WriteString(msg.formatted + "\n")
+		content.WriteString(msg.formatted)
+		content.WriteString("\n")
 	}
 	m.viewport.SetContent(content.String())
 }
@@ -259,14 +260,12 @@ func (m Model) renderStatusLine() string {
 	if counter == "" {
 		return typingText
 	}
-	gap := m.viewport.Width - lipgloss.Width(typingText) - lipgloss.Width(counter)
-	if gap < 1 {
-		gap = 1
-	}
+	gap := max(m.viewport.Width-lipgloss.Width(typingText)-lipgloss.Width(counter), 1)
 	return typingText + strings.Repeat(" ", gap) + counter
 }
 
 func (m Model) renderHelp() string {
+	// TODO: code smell
 	keys := []struct{ key, desc string }{
 		{"tab/←/→", "switch panel"},
 		{"j/k", "navigate"},
