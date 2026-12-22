@@ -29,4 +29,4 @@ WORKDIR /app
 RUN go install github.com/air-verse/air@v1.63.0 && \
   go install github.com/go-delve/delve/cmd/dlv@v1.28.0
 
-ENTRYPOINT [ "./docker-entrypoint.sh" ]
+ENTRYPOINT [ "air", "-c", ".air.toml" ]
