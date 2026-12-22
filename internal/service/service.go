@@ -27,8 +27,10 @@ type RoomInfo struct {
 }
 
 type MessageInfo struct {
-	ID        uuid.UUID
-	Author    string
-	Content   string
-	CreatedAt time.Time
+	ID          uuid.UUID
+	Author      string
+	DisplayName string
+	Color       string
+	Content     string
+	CreatedAt   time.Time
 }

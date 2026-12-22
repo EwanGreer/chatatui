@@ -51,7 +51,7 @@ func NewHandler(h *hub.Hub, users middleware.UserLookup, userService UserService
 		Config:          cfg,
 		RateLimiter:     rl,
 		userLookup:      users,
-		wsHandler:       NewWSHandler(h, svc, cfg.MessageHistoryLimit, newLimiter),
+		wsHandler:       NewWSHandler(h, svc, profileStore, cfg.MessageHistoryLimit, newLimiter),
 		registerHandler: NewRegisterHandler(userService),
 		roomsHandler:    NewRoomsHandler(roomStore, cfg.RoomListLimit),
 		profileHandler:  NewProfileHandler(profileStore),

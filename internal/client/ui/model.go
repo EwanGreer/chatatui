@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"strings"
 	"time"
 
@@ -65,6 +66,7 @@ type Model struct {
 	profileInputs   []textinput.Model
 	profileIndex    int
 	profileStatus   string
+	location        *time.Location
 }
 
 var profileFields = []struct {
@@ -90,25 +92,31 @@ type (
 	tickMsg         time.Time
 	reconnectMsg    string
 	profileMsg      map[string]string
-	profileSavedMsg struct{}
+	profileSavedMsg map[string]string
 	// A struct, not an error type: the errMsg case in Update's type switch matches every error.
 	profileErrMsg struct{ err error }
 )
 
+// Formatted when drawn, not when received, so a new timezone also changes the times already on screen.
 type incomingMsg struct {
-	id        string
-	formatted string
-	author    string
+	wireMessage
+	raw string // a frame that is not JSON, shown as it is
 }
 
-type typingMsg string // username of the person who is typing
+type typingMsg string // the name chat shows for the person who is typing
 
 type wireMessage struct {
-	Type      string    `json:"type"`
-	ID        string    `json:"id"`
-	Author    string    `json:"author"`
-	Content   string    `json:"content"`
-	Timestamp time.Time `json:"timestamp"`
+	Type        string    `json:"type"`
+	ID          string    `json:"id"`
+	Author      string    `json:"author"`
+	DisplayName string    `json:"display_name"`
+	Color       string    `json:"color"`
+	Content     string    `json:"content"`
+	Timestamp   time.Time `json:"timestamp"`
+}
+
+func (w wireMessage) name() string {
+	return cmp.Or(w.DisplayName, w.Author)
 }
 
 func NewModel(cfg Config) *Model {
@@ -143,6 +151,7 @@ func NewModel(cfg Config) *Model {
 		focus:           focusInput,
 		reconnectDelay:  time.Second,
 		typingUsers:     make(map[string]time.Time),
+		location:        time.Local,
 	}
 }
 

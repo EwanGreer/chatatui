@@ -17,11 +17,12 @@ import (
 type WSHandler struct {
 	hub                 *hub.Hub
 	svc                 ChatService
+	profiles            ProfileStore
 	messageHistoryLimit int
 	newLimiter          func() hub.MessageLimiter
 }
 
-func NewWSHandler(h *hub.Hub, svc ChatService, messageHistoryLimit int, newLimiter func() hub.MessageLimiter) *WSHandler {
+func NewWSHandler(h *hub.Hub, svc ChatService, profiles ProfileStore, messageHistoryLimit int, newLimiter func() hub.MessageLimiter) *WSHandler {
 	go func() {
 		for {
 			time.Sleep(time.Second * 5)
@@ -32,6 +33,7 @@ func NewWSHandler(h *hub.Hub, svc ChatService, messageHistoryLimit int, newLimit
 	return &WSHandler{
 		hub:                 h,
 		svc:                 svc,
+		profiles:            profiles,
 		messageHistoryLimit: messageHistoryLimit,
 		newLimiter:          newLimiter,
 	}
@@ -73,6 +75,12 @@ func (h *WSHandler) Handle(w http.ResponseWriter, r *http.Request) {
 	}
 
 	client := hub.NewClient(conn, user.ID, roomUUID, user.Name)
+	// shortcut: read once per connection, so a saved profile reaches the user's other open connections only when they rejoin; look it up per message if that matters.
+	if p, err := h.profiles.GetProfile(user.ID); err != nil {
+		slog.Error("failed to load profile", "error", err, "user_id", user.ID)
+	} else {
+		client.DisplayName, client.Color = p.DisplayName, p.Color
+	}
 	room := h.hub.Join(roomUUID, client)
 	defer h.hub.Leave(room, client)
 
@@ -92,11 +100,13 @@ func (h *WSHandler) sendHistory(client *hub.Client, roomID uuid.UUID) {
 	// Send messages in chronological order (oldest first)
 	for i := len(messages) - 1; i >= 0; i-- {
 		wire := &hub.WireMessage{
-			Type:      hub.MessageTypeChat,
-			ID:        messages[i].ID.String(),
-			Author:    messages[i].Author,
-			Content:   messages[i].Content,
-			Timestamp: messages[i].CreatedAt,
+			Type:        hub.MessageTypeChat,
+			ID:          messages[i].ID.String(),
+			Author:      messages[i].Author,
+			DisplayName: messages[i].DisplayName,
+			Color:       messages[i].Color,
+			Content:     messages[i].Content,
+			Timestamp:   messages[i].CreatedAt,
 		}
 		wireBytes, err := wire.Marshal()
 		if err != nil {

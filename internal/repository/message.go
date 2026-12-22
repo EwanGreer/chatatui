@@ -34,7 +34,7 @@ func (r *MessageRepository) GetByID(id uuid.UUID) (*Message, error) {
 
 func (r *MessageRepository) GetByRoom(roomID uuid.UUID, limit, offset int) ([]Message, error) {
 	var messages []Message
-	err := r.db.Preload("Sender").
+	err := r.db.Preload("Sender.Profile").
 		Where("room_id = ?", roomID).
 		Order("created_at DESC").
 		Limit(limit).

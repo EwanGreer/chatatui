@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
@@ -140,7 +139,7 @@ func (m Model) renderMain() string {
 func (m *Model) updateViewportContent() {
 	var content strings.Builder
 	for _, msg := range m.messages {
-		content.WriteString(msg.formatted)
+		content.WriteString(m.formatMessage(msg))
 		content.WriteString("\n")
 	}
 	m.viewport.SetContent(content.String())
@@ -200,7 +199,7 @@ func (m Model) profileSummary() string {
 	}
 	parts := []string{"@" + m.profile["name"]}
 	if joined, err := time.Parse(time.RFC3339, m.profile["created_at"]); err == nil {
-		parts = append(parts, "joined "+joined.Local().Format("2 Jan 2006"))
+		parts = append(parts, "joined "+joined.In(m.location).Format("2 Jan 2006"))
 	}
 	if key := m.config.APIKey; len(key) > 8 {
 		parts = append(parts, "key "+key[:4]+"…"+key[len(key)-4:])
@@ -294,17 +293,17 @@ func (m Model) sidebarWidth() int {
 	return layoutSidebarWidth
 }
 
-func formatWireMessage(data []byte) string {
-	var wire wireMessage
-	if err := json.Unmarshal(data, &wire); err != nil {
-		return string(data)
+func (m Model) formatMessage(msg incomingMsg) string {
+	if msg.raw != "" {
+		return msg.raw
 	}
 
-	ts := wire.Timestamp.Local().Format("15:04")
+	ts := msg.Timestamp.In(m.location).Format("15:04")
 
-	if wire.Type == hub.MessageTypeError.String() {
-		return styleError.Italic(true).Render(fmt.Sprintf("%s ! %s", ts, wire.Content))
+	if msg.Type == hub.MessageTypeError.String() {
+		return styleError.Italic(true).Render(fmt.Sprintf("%s ! %s", ts, msg.Content))
 	}
 
-	return fmt.Sprintf("%s %s: %s", ts, wire.Author, wire.Content)
+	name := lipgloss.NewStyle().Foreground(lipgloss.Color(msg.Color)).Render(msg.name())
+	return fmt.Sprintf("%s %s: %s", ts, name, msg.Content)
 }

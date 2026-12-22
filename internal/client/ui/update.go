@@ -76,7 +76,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.listenForMessages()
 
 	case incomingMsg:
-		delete(m.typingUsers, msg.author)
+		delete(m.typingUsers, msg.name())
 		m.addMessage(msg)
 		m.updateViewportContent()
 		m.viewport.GotoBottom()
@@ -92,14 +92,19 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.connectToRoom(string(msg))
 
 	case profileMsg:
-		m.profile = msg
+		m.setProfile(msg)
 		for i, f := range profileFields {
 			m.profileInputs[i].SetValue(msg[f.key])
 		}
 		return m, nil
 
 	case profileSavedMsg:
+		m.setProfile(msg)
 		m.profileStatus = styleSuccess.Render("Saved")
+		// The server reads the display name and color when a connection opens, so rejoin to send with the new ones.
+		if m.connectedTo != "" {
+			return m, m.connectToRoom(m.connectedTo)
+		}
 		return m, nil
 
 	case profileErrMsg:
@@ -279,15 +284,27 @@ func (m *Model) shouldSendTyping() bool {
 // so they are placed by ID (UUIDv7, which sorts by creation time) and repeats are dropped.
 func (m *Model) addMessage(msg incomingMsg) {
 	i := len(m.messages)
-	if msg.id != "" {
-		for i > 0 && m.messages[i-1].id > msg.id {
+	if msg.ID != "" {
+		for i > 0 && m.messages[i-1].ID > msg.ID {
 			i--
 		}
-		if i > 0 && m.messages[i-1].id == msg.id {
+		if i > 0 && m.messages[i-1].ID == msg.ID {
 			return
 		}
 	}
 	m.messages = slices.Insert(m.messages, i, msg)
+}
+
+func (m *Model) setProfile(p map[string]string) {
+	m.profile = p
+	m.location = time.Local
+	// LoadLocation gives UTC for "", but a user who has set no timezone wants the terminal's own.
+	if tz := p["timezone"]; tz != "" {
+		if loc, err := time.LoadLocation(tz); err == nil {
+			m.location = loc
+		}
+	}
+	m.updateViewportContent()
 }
 
 func (m *Model) setFocus(f focus) {

@@ -50,7 +50,7 @@ sequenceDiagram
     WS->>SRV: readPump receives frame
     SRV->>DB: PersistMessage → Messages().Create(msg)
     DB-->>SRV: msg.UUID, CreatedAt
-    SRV->>SRV: wrap in WireMessage{type:"chat", author, content, timestamp}
+    SRV->>SRV: wrap in WireMessage{type:"chat", author, display_name, color, content, timestamp}
     SRV->>ROOM: Broadcast(wireBytes, sender)
     ROOM-->>WS: SendRaw(wireBytes) to all other clients
     WS-->>TUI: (other clients receive incomingMsg)

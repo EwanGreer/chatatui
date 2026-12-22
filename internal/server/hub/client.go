@@ -23,11 +23,13 @@ type MessageLimiter interface {
 }
 
 type Client struct {
-	conn     *websocket.Conn
-	send     chan []byte
-	UserID   uuid.UUID
-	RoomID   uuid.UUID
-	Username string
+	conn        *websocket.Conn
+	send        chan []byte
+	UserID      uuid.UUID
+	RoomID      uuid.UUID
+	Username    string
+	DisplayName string
+	Color       string
 }
 
 func NewClient(conn *websocket.Conn, userID, roomID uuid.UUID, username string) *Client {
@@ -70,9 +72,10 @@ func (c *Client) readPump(ctx context.Context, room *Room, persister MessagePers
 		var peek WireMessage
 		if json.Unmarshal(data, &peek) == nil && peek.Type == MessageTypeTyping {
 			typingWire := &WireMessage{
-				Type:      MessageTypeTyping,
-				Author:    c.Username,
-				Timestamp: time.Now(),
+				Type:        MessageTypeTyping,
+				Author:      c.Username,
+				DisplayName: c.DisplayName,
+				Timestamp:   time.Now(),
 			}
 			typingBytes, err := typingWire.Marshal()
 			if err != nil {
@@ -92,11 +95,13 @@ func (c *Client) readPump(ctx context.Context, room *Room, persister MessagePers
 		}
 
 		wire := &WireMessage{
-			Type:      MessageTypeChat,
-			ID:        msgID.String(),
-			Author:    c.Username,
-			Content:   string(data),
-			Timestamp: createdAt,
+			Type:        MessageTypeChat,
+			ID:          msgID.String(),
+			Author:      c.Username,
+			DisplayName: c.DisplayName,
+			Color:       c.Color,
+			Content:     string(data),
+			Timestamp:   createdAt,
 		}
 
 		wireBytes, err := wire.Marshal()

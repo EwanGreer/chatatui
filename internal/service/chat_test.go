@@ -140,6 +140,21 @@ func TestChatService_GetMessageHistory(t *testing.T) {
 			},
 		},
 		{
+			name: "takes the display name and color from the sender's profile",
+			setup: func(m *mocks.MockMessageStore) {
+				m.EXPECT().GetByRoom(roomID, 50, 0).Return([]repository.Message{
+					{
+						BaseModel: repository.BaseModel{ID: msgID, CreatedAt: now},
+						Content:   []byte("hello"),
+						Sender:    repository.User{Name: "alice", Profile: &repository.UserProfile{DisplayName: "Alice", Color: "#ff8800"}},
+					},
+				}, nil)
+			},
+			want: []MessageInfo{
+				{ID: msgID, Author: "alice", DisplayName: "Alice", Color: "#ff8800", Content: "hello", CreatedAt: now},
+			},
+		},
+		{
 			name: "returns empty slice when no messages",
 			setup: func(m *mocks.MockMessageStore) {
 				m.EXPECT().GetByRoom(roomID, 50, 0).Return([]repository.Message{}, nil)

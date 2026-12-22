@@ -19,11 +19,13 @@ func (m MessageType) String() string {
 }
 
 type WireMessage struct {
-	Type      MessageType `json:"type"`
-	ID        string      `json:"id"`
-	Author    string      `json:"author"`
-	Content   string      `json:"content"`
-	Timestamp time.Time   `json:"timestamp"`
+	Type        MessageType `json:"type"`
+	ID          string      `json:"id"`
+	Author      string      `json:"author"`
+	DisplayName string      `json:"display_name,omitempty"`
+	Color       string      `json:"color,omitempty"`
+	Content     string      `json:"content"`
+	Timestamp   time.Time   `json:"timestamp"`
 }
 
 func (m *WireMessage) Marshal() ([]byte, error) {

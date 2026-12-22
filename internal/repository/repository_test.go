@@ -363,6 +363,9 @@ func TestRoomRepository_AddMember_Idempotent(t *testing.T) {
 func TestMessageRepository_CreateAndGetByRoom(t *testing.T) {
 	truncate(t)
 	u := createUser(t, "alice", HashAPIKey("k1"))
+	if err := NewUserRepository(testDB).SaveProfile(&UserProfile{UserID: u.ID, DisplayName: "Alice", Color: "#ff8800"}); err != nil {
+		t.Fatalf("SaveProfile: %v", err)
+	}
 	r := createRoom(t, "general")
 	repo := NewMessageRepository(testDB)
 
@@ -386,6 +389,9 @@ func TestMessageRepository_CreateAndGetByRoom(t *testing.T) {
 	}
 	if messages[0].Sender.Name != "alice" {
 		t.Errorf("expected sender alice, got %s", messages[0].Sender.Name)
+	}
+	if p := messages[0].Sender.Profile; p == nil || p.DisplayName != "Alice" || p.Color != "#ff8800" {
+		t.Errorf("expected the sender's profile Alice #ff8800, got %+v", p)
 	}
 }
 

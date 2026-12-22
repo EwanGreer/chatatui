@@ -46,8 +46,7 @@ func TestProfilePage_EditAndSave(t *testing.T) {
 	require.Equal(t, focusProfile, m.focus)
 	m, _ = update(t, m, cmd())
 	assert.Equal(t, "Ewan", m.profileInputs[0].Value())
-	joined := time.Date(2026, 1, 2, 12, 0, 0, 0, time.UTC).Local().Format("2 Jan 2006")
-	assert.Contains(t, m.View(), "@ewan · joined "+joined+" · key key-…6789")
+	assert.Contains(t, m.View(), "@ewan · joined 2 Jan 2026 · key key-…6789")
 
 	// On the rooms panel q quits; on the profile page it must go into the field.
 	m, _ = update(t, m, runes("q"))
@@ -101,13 +100,28 @@ func TestAddMessage_OrdersByIDAndDropsRepeats(t *testing.T) {
 	m := NewModel(Config{})
 	// ids[2] arrives live before the history that repeats it, and ids[4] overtakes ids[3].
 	for _, i := range []int{2, 0, 1, 2, 4, 3} {
-		m.addMessage(incomingMsg{id: ids[i], formatted: ids[i]})
+		m.addMessage(incomingMsg{wireMessage: wireMessage{ID: ids[i]}, raw: ids[i]})
 	}
-	m.addMessage(incomingMsg{formatted: "error"})
+	m.addMessage(incomingMsg{raw: "error"})
 
 	var got []string
 	for _, msg := range m.messages {
-		got = append(got, msg.formatted)
+		got = append(got, msg.raw)
 	}
 	assert.Equal(t, append(ids, "error"), got)
+}
+
+func TestMessages_ShowAuthorProfileInViewerTimezone(t *testing.T) {
+	m := *NewModel(Config{})
+	m, _ = update(t, m, tea.WindowSizeMsg{Width: 100, Height: 40})
+	m, _ = update(t, m, incomingMsg{wireMessage: wireMessage{
+		Type: "chat", ID: "01", Author: "ewan", DisplayName: "Ewan G", Color: "#ff8800",
+		Content: "hi", Timestamp: time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC),
+	}})
+	// The profile can arrive after the history, so it must change the times already on screen.
+	m, _ = update(t, m, profileMsg{"timezone": "Asia/Tokyo"})
+
+	assert.Contains(t, ansi.Strip(m.viewport.View()), "21:00 Ewan G: hi")
+	orange := lipgloss.NewStyle().Foreground(lipgloss.Color("#ff8800"))
+	assert.Equal(t, "21:00 "+orange.Render("Ewan G")+": hi", m.formatMessage(m.messages[0]))
 }

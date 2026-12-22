@@ -17,7 +17,7 @@ import (
 )
 
 func (m Model) Init() tea.Cmd {
-	return tea.Batch(textinput.Blink, m.fetchRooms(), m.tickCmd())
+	return tea.Batch(textinput.Blink, m.fetchRooms(), m.fetchProfile(), m.tickCmd())
 }
 
 func (m Model) fetchRooms() tea.Cmd {
@@ -97,10 +97,11 @@ func (m Model) fetchProfile() tea.Cmd {
 
 func (m Model) saveProfile(p map[string]string) tea.Cmd {
 	return func() tea.Msg {
-		if _, err := m.profileRequest(http.MethodPut, p); err != nil {
+		saved, err := m.profileRequest(http.MethodPut, p)
+		if err != nil {
 			return profileErrMsg{err}
 		}
-		return profileSavedMsg{}
+		return profileSavedMsg(saved)
 	}
 }
 
@@ -189,12 +190,12 @@ func (m *Model) listenForMessages() tea.Cmd {
 		var wire wireMessage
 		if err := json.Unmarshal(data, &wire); err == nil {
 			if wire.Type == hub.MessageTypeTyping.String() {
-				return typingMsg(wire.Author)
+				return typingMsg(wire.name())
 			}
-			return incomingMsg{id: wire.ID, formatted: formatWireMessage(data), author: wire.Author}
+			return incomingMsg{wireMessage: wire}
 		}
 
-		return incomingMsg{formatted: string(data)}
+		return incomingMsg{raw: string(data)}
 	}
 }
 

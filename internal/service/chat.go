@@ -42,6 +42,9 @@ func (s *ChatService) GetMessageHistory(roomID uuid.UUID, limit, offset int) ([]
 			Content:   string(m.Content),
 			CreatedAt: m.CreatedAt,
 		}
+		if p := m.Sender.Profile; p != nil {
+			infos[i].DisplayName, infos[i].Color = p.DisplayName, p.Color
+		}
 	}
 	return infos, nil
 }

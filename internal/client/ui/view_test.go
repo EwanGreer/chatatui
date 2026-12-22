@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
@@ -21,11 +22,13 @@ func chat(extra ...tea.Msg) []tea.Msg {
 	msgs := []tea.Msg{
 		roomsMsg{{ID: "r1", Name: "General"}, {ID: "r2", Name: "界 room"}},
 		connectedMsg{roomID: "r1"},
-		incomingMsg{id: "00", formatted: "12:00 ewan: 👩‍💻 shipping it", author: "ewan"},
+		incomingMsg{wireMessage: wireMessage{
+			ID: "00", Author: "ewan", Content: "👩‍💻 shipping it", Timestamp: time.Date(2026, 12, 22, 12, 0, 0, 0, time.Local),
+		}},
 	}
 	for i := 1; i <= 24; i++ {
 		prefix := []string{"carl: ", "bob: "}[i%2]
-		msgs = append(msgs, incomingMsg{id: fmt.Sprintf("%02d", i), formatted: prefix + strings.Repeat("界", 22)})
+		msgs = append(msgs, incomingMsg{wireMessage: wireMessage{ID: fmt.Sprintf("%02d", i)}, raw: prefix + strings.Repeat("界", 22)})
 	}
 	return append(append(msgs, typingMsg("alice"), runes("hi")), extra...)
 }
