@@ -10,6 +10,7 @@ import (
 	"github.com/EwanGreer/chatatui/internal/limits"
 	"github.com/EwanGreer/chatatui/internal/server/hub"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 )
 
 func (m Model) View() string {
@@ -34,7 +35,7 @@ func (m Model) View() string {
 
 	// Show create room modal if in create mode
 	if m.focus == focusCreateRoom {
-		view = m.renderCreateRoomModal()
+		view = placeOver(view, m.renderCreateRoomModal())
 	}
 	if m.focus == focusProfile {
 		view = m.renderProfilePage()
@@ -145,31 +146,38 @@ func (m *Model) updateViewportContent() {
 }
 
 func (m Model) renderCreateRoomModal() string {
-	modalStyle := lipgloss.NewStyle().
-		Border(lipgloss.RoundedBorder()).
-		BorderForeground(colorFocus).
-		Padding(1, 2).
-		Width(40).
-		Background(colorModalBg)
-
-	content := lipgloss.JoinVertical(
+	return styleModal.Render(lipgloss.JoinVertical(
 		lipgloss.Left,
 		styleModalTitle.Render("Create New Room"),
 		"",
 		m.createRoomInput.View(),
 		"",
-		styleModalHelp.Render("Press Enter to create, Esc to cancel"),
-	)
+		styleHelpKey.Render("enter")+styleHelpDesc.Render(" create • ")+
+			styleHelpKey.Render("esc")+styleHelpDesc.Render(" cancel"),
+	))
+}
 
-	modal := modalStyle.Render(content)
-
-	return lipgloss.Place(
-		m.width,
-		m.height,
-		lipgloss.Center,
-		lipgloss.Center,
-		modal,
-	)
+// placeOver draws fg in the centre of bg and dims the rest of bg, so the app stays in view behind a modal.
+func placeOver(bg, fg string) string {
+	rows := strings.Split(ansi.Strip(bg), "\n")
+	fgRows := strings.Split(fg, "\n")
+	w, h := lipgloss.Size(fg)
+	x, y := max((lipgloss.Width(bg)-w)/2, 0), max((len(rows)-h)/2, 0)
+	for i, row := range rows {
+		if i < y || i >= y+h {
+			rows[i] = styleMuted.Render(row)
+			continue
+		}
+		// A wide rune across an edge of fg becomes a space, so the cells after it stay in their columns.
+		left := ansi.Truncate(row, x, "")
+		left += strings.Repeat(" ", x-ansi.StringWidth(left))
+		right := ansi.TruncateLeft(row, x+w, "")
+		if ansi.StringWidth(right) > max(ansi.StringWidth(row)-x-w, 0) {
+			right = " " + ansi.TruncateLeft(row, x+w+1, "")
+		}
+		rows[i] = styleMuted.Render(left) + fgRows[i-y] + styleMuted.Render(right)
+	}
+	return strings.Join(rows, "\n")
 }
 
 func (m Model) renderProfilePage() string {

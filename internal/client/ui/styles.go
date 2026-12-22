@@ -25,7 +25,6 @@ const (
 	colorSuccess lipgloss.Color = "40"  // connected state
 	colorWarning lipgloss.Color = "220" // reconnecting, warnings
 	colorError   lipgloss.Color = "196" // errors
-	colorModalBg lipgloss.Color = "235" // modal background
 )
 
 // Static styles — defined once, not recreated on every render.
@@ -44,6 +43,11 @@ var (
 	styleStateConnecting   = lipgloss.NewStyle().Foreground(colorWarning)
 	styleStateDisconnected = lipgloss.NewStyle().Foreground(colorError)
 
-	styleModalTitle = lipgloss.NewStyle().Bold(true)
+	styleModal = lipgloss.NewStyle().
+			Border(lipgloss.RoundedBorder()).
+			BorderForeground(colorMuted).
+			Padding(1, 2).
+			Width(40)
+	styleModalTitle = lipgloss.NewStyle().Foreground(colorFocus).Bold(true)
 	styleModalHelp  = lipgloss.NewStyle().Foreground(colorMuted)
 )

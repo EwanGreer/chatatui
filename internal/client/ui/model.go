@@ -7,6 +7,7 @@ import (
 	"github.com/EwanGreer/chatatui/internal/limits"
 	"github.com/charmbracelet/bubbles/textinput"
 	"github.com/charmbracelet/bubbles/viewport"
+	"github.com/charmbracelet/lipgloss"
 	"github.com/coder/websocket"
 )
 
@@ -118,7 +119,9 @@ func NewModel(cfg Config) *Model {
 	createInput := textinput.New()
 	createInput.Placeholder = "Enter room name..."
 	createInput.CharLimit = limits.MaxRoomNameLength
-	createInput.Width = 30
+	createInput.PromptStyle = styleBold
+	// Fill the modal's inner width; the cursor takes one more cell after the text.
+	createInput.Width = styleModal.GetWidth() - styleModal.GetHorizontalPadding() - lipgloss.Width(createInput.Prompt) - 1
 
 	profileInputs := make([]textinput.Model, len(profileFields))
 	for i, f := range profileFields {

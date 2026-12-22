@@ -9,6 +9,8 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -72,6 +74,22 @@ func TestProfilePage_ShowsServerError(t *testing.T) {
 	m, _ = update(t, m, m.saveProfile(map[string]string{"color": "orange"})())
 
 	assert.Contains(t, m.profileStatus, "color must be a hex code like #ff8800")
+}
+
+func TestCreateRoomModal_InputFillsModal(t *testing.T) {
+	m := *NewModel(Config{})
+	m.setFocus(focusCreateRoom)
+	inner := styleModal.GetWidth() - styleModal.GetHorizontalPadding()
+
+	assert.Equal(t, inner, lipgloss.Width(m.createRoomInput.View()), "placeholder")
+	m, _ = update(t, m, runes("general"))
+	assert.Equal(t, inner, lipgloss.Width(m.createRoomInput.View()), "typed name")
+}
+
+func TestPlaceOver_KeepsColumnsAroundWideRunes(t *testing.T) {
+	// 界 is two cells wide: on row 1 it crosses the left edge of the XY block, on row 2 the right edge.
+	got := placeOver("......\na界bcd\nabc界d\n......", "XY\nXY")
+	assert.Equal(t, "......\na XYcd\nabXY d\n......", ansi.Strip(got))
 }
 
 func TestAddMessage_OrdersByIDAndDropsRepeats(t *testing.T) {
