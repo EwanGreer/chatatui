@@ -160,25 +160,12 @@ func (m Model) renderCreateRoomModal() string {
 
 // placeOver draws fg in the centre of bg and dims the rest of bg, so the app stays in view behind a modal.
 func placeOver(bg, fg string) string {
-	rows := strings.Split(ansi.Strip(bg), "\n")
-	fgRows := strings.Split(fg, "\n")
+	bgW, bgH := lipgloss.Size(bg)
 	w, h := lipgloss.Size(fg)
-	x, y := max((lipgloss.Width(bg)-w)/2, 0), max((len(rows)-h)/2, 0)
-	for i, row := range rows {
-		if i < y || i >= y+h {
-			rows[i] = styleMuted.Render(row)
-			continue
-		}
-		// A wide rune across an edge of fg becomes a space, so the cells after it stay in their columns.
-		left := ansi.Truncate(row, x, "")
-		left += strings.Repeat(" ", x-ansi.StringWidth(left))
-		right := ansi.TruncateLeft(row, x+w, "")
-		if ansi.StringWidth(right) > max(ansi.StringWidth(row)-x-w, 0) {
-			right = " " + ansi.TruncateLeft(row, x+w+1, "")
-		}
-		rows[i] = styleMuted.Render(left) + fgRows[i-y] + styleMuted.Render(right)
-	}
-	return strings.Join(rows, "\n")
+	return lipgloss.NewCanvas(bgW, bgH).Compose(lipgloss.NewCompositor(
+		lipgloss.NewLayer(styleMuted.Render(ansi.Strip(bg))),
+		lipgloss.NewLayer(fg).X(max((bgW-w)/2, 0)).Y(max((bgH-h)/2, 0)).Z(1),
+	)).Render()
 }
 
 func (m Model) renderProfilePage() string {
