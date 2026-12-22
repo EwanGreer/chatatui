@@ -42,7 +42,7 @@ func TestMain(m *testing.M) {
 		panic("failed to connect to test database: " + err.Error())
 	}
 
-	if err := db.AutoMigrate(&User{}, &Room{}, &Message{}); err != nil {
+	if err := db.AutoMigrate(&User{}, &UserProfile{}, &Room{}, &Message{}); err != nil {
 		panic("failed to migrate test database: " + err.Error())
 	}
 
@@ -133,6 +133,34 @@ func TestUserRepository_GetByID(t *testing.T) {
 	}
 	if got.ID != u.ID {
 		t.Errorf("expected ID %s, got %s", u.ID, got.ID)
+	}
+}
+
+func TestUserProfile_DeletedWithUser(t *testing.T) {
+	truncate(t)
+	u := &User{Name: "alice", APIKey: HashAPIKey("k1"), Profile: &UserProfile{DisplayName: "Alice"}}
+	if err := NewUserRepository(testDB).Create(u); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+
+	profiles := func() int64 {
+		t.Helper()
+		var n int64
+		if err := testDB.Model(&UserProfile{}).Where("user_id = ?", u.ID).Count(&n).Error; err != nil {
+			t.Fatalf("count profiles: %v", err)
+		}
+		return n
+	}
+	if n := profiles(); n != 1 {
+		t.Fatalf("expected 1 profile after create, got %d", n)
+	}
+
+	// UserRepository.Delete is a soft delete, so only a hard delete fires the FK cascade.
+	if err := testDB.Unscoped().Delete(&User{}, "id = ?", u.ID).Error; err != nil {
+		t.Fatalf("hard delete: %v", err)
+	}
+	if n := profiles(); n != 0 {
+		t.Errorf("expected profile deleted with its user, got %d", n)
 	}
 }
 

@@ -20,7 +20,7 @@ func NewPostgresDB(dsn string) (*PostgresDB, error) {
 		return nil, fmt.Errorf("connecting to database: %w", err)
 	}
 
-	if err := db.AutoMigrate(&User{}, &Room{}, &Message{}); err != nil {
+	if err := db.AutoMigrate(&User{}, &UserProfile{}, &Room{}, &Message{}); err != nil {
 		return nil, fmt.Errorf("migrating database: %w", err)
 	}
 

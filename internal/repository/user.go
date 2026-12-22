@@ -3,6 +3,7 @@ package repository
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"time"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -15,9 +16,18 @@ func HashAPIKey(key string) string {
 
 type User struct {
 	BaseModel
-	Name   string
-	APIKey string `gorm:"uniqueIndex"`
-	Rooms  []Room `gorm:"many2many:room_members;"`
+	Name    string
+	APIKey  string       `gorm:"uniqueIndex"`
+	Rooms   []Room       `gorm:"many2many:room_members;"`
+	Profile *UserProfile `gorm:"constraint:OnDelete:CASCADE;"`
+}
+
+// Not BaseModel: the user_id primary key allows one profile per user, and the profile has no soft delete; it is deleted with its user.
+type UserProfile struct {
+	UserID      uuid.UUID `gorm:"type:uuid;primaryKey"`
+	DisplayName string
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 }
 
 type UserRepository struct {
