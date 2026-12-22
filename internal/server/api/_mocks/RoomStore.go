@@ -6,6 +6,7 @@ package mocks
 
 import (
 	"github.com/EwanGreer/chatatui/internal/repository"
+	"github.com/google/uuid"
 	mock "github.com/stretchr/testify/mock"
 )
 
@@ -15,10 +16,19 @@ func NewMockRoomStore(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockRoomStore {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockRoomStore{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -60,7 +70,7 @@ type MockRoomStore_Create_Call struct {
 
 // Create is a helper method to define mock.On call
 //   - room *repository.Room
-func (_e *MockRoomStore_Expecter) Create(room interface{}) *MockRoomStore_Create_Call {
+func (_e *MockRoomStore_Expecter) Create(room any) *MockRoomStore_Create_Call {
 	return &MockRoomStore_Create_Call{Call: _e.mock.On("Create", room)}
 }
 
@@ -123,7 +133,7 @@ type MockRoomStore_List_Call struct {
 // List is a helper method to define mock.On call
 //   - limit int
 //   - offset int
-func (_e *MockRoomStore_Expecter) List(limit interface{}, offset interface{}) *MockRoomStore_List_Call {
+func (_e *MockRoomStore_Expecter) List(limit any, offset any) *MockRoomStore_List_Call {
 	return &MockRoomStore_List_Call{Call: _e.mock.On("List", limit, offset)}
 }
 
@@ -151,6 +161,68 @@ func (_c *MockRoomStore_List_Call) Return(rooms []repository.Room, err error) *M
 }
 
 func (_c *MockRoomStore_List_Call) RunAndReturn(run func(limit int, offset int) ([]repository.Room, error)) *MockRoomStore_List_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Members provides a mock function for the type MockRoomStore
+func (_mock *MockRoomStore) Members(roomID uuid.UUID) ([]repository.User, error) {
+	ret := _mock.Called(roomID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Members")
+	}
+
+	var r0 []repository.User
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(uuid.UUID) ([]repository.User, error)); ok {
+		return returnFunc(roomID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(uuid.UUID) []repository.User); ok {
+		r0 = returnFunc(roomID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]repository.User)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(uuid.UUID) error); ok {
+		r1 = returnFunc(roomID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRoomStore_Members_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Members'
+type MockRoomStore_Members_Call struct {
+	*mock.Call
+}
+
+// Members is a helper method to define mock.On call
+//   - roomID uuid.UUID
+func (_e *MockRoomStore_Expecter) Members(roomID any) *MockRoomStore_Members_Call {
+	return &MockRoomStore_Members_Call{Call: _e.mock.On("Members", roomID)}
+}
+
+func (_c *MockRoomStore_Members_Call) Run(run func(roomID uuid.UUID)) *MockRoomStore_Members_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 uuid.UUID
+		if args[0] != nil {
+			arg0 = args[0].(uuid.UUID)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRoomStore_Members_Call) Return(users []repository.User, err error) *MockRoomStore_Members_Call {
+	_c.Call.Return(users, err)
+	return _c
+}
+
+func (_c *MockRoomStore_Members_Call) RunAndReturn(run func(roomID uuid.UUID) ([]repository.User, error)) *MockRoomStore_Members_Call {
 	_c.Call.Return(run)
 	return _c
 }

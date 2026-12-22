@@ -7,11 +7,14 @@ import (
 
 	"github.com/EwanGreer/chatatui/internal/limits"
 	"github.com/EwanGreer/chatatui/internal/repository"
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 )
 
 type RoomStore interface {
 	Create(room *repository.Room) error
 	List(limit, offset int) ([]repository.Room, error)
+	Members(roomID uuid.UUID) ([]repository.User, error)
 }
 
 type RoomsHandler struct {
@@ -84,6 +87,32 @@ func (h *RoomsHandler) List(w http.ResponseWriter, r *http.Request) {
 		resp[i] = roomResponse{
 			ID:   room.ID.String(),
 			Name: name,
+		}
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(resp)
+}
+
+func (h *RoomsHandler) Members(w http.ResponseWriter, r *http.Request) {
+	roomID, err := uuid.Parse(chi.URLParam(r, "roomID"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "INVALID_ROOM_ID", "invalid room id")
+		return
+	}
+
+	users, err := h.rooms.Members(roomID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "INTERNAL_ERROR", "failed to list members")
+		return
+	}
+
+	// The same fields as GET /users/me, so the client shows a member's profile as it shows its own.
+	resp := make([]profileResponse, len(users))
+	for i, u := range users {
+		resp[i] = profileResponse{Name: u.Name, CreatedAt: u.CreatedAt}
+		if u.Profile != nil {
+			resp[i].profileBody = toProfileBody(u.Profile)
 		}
 	}
 

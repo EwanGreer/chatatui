@@ -55,14 +55,18 @@ func (h *ProfileHandler) Get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeProfile(w, user, profileBody{
+	writeProfile(w, user, toProfileBody(p))
+}
+
+func toProfileBody(p *repository.UserProfile) profileBody {
+	return profileBody{
 		DisplayName: p.DisplayName,
 		Pronouns:    p.Pronouns,
 		Color:       p.Color,
 		StatusText:  p.StatusText,
 		Bio:         p.Bio,
 		Timezone:    p.Timezone,
-	})
+	}
 }
 
 func (h *ProfileHandler) Update(w http.ResponseWriter, r *http.Request) {

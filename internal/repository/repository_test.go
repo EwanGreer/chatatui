@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"slices"
 	"testing"
 	"time"
 
@@ -355,6 +356,43 @@ func TestRoomRepository_AddMember_Idempotent(t *testing.T) {
 	got, _ := repo.GetByID(r.ID)
 	if len(got.Members) != 1 {
 		t.Errorf("expected 1 member, got %d", len(got.Members))
+	}
+}
+
+func TestRoomRepository_Members(t *testing.T) {
+	truncate(t)
+	r := createRoom(t, "general")
+	repo := NewRoomRepository(testDB)
+	for _, u := range []*User{
+		{Name: "alice", Profile: &UserProfile{DisplayName: "Zed"}},
+		{Name: "Bob"},
+		{Name: "carol", Profile: &UserProfile{DisplayName: "al"}},
+	} {
+		u.APIKey = HashAPIKey(u.Name)
+		if err := NewUserRepository(testDB).Create(u); err != nil {
+			t.Fatalf("Create %s: %v", u.Name, err)
+		}
+		if err := repo.AddMember(r.ID, u.ID); err != nil {
+			t.Fatalf("AddMember %s: %v", u.Name, err)
+		}
+	}
+	createUser(t, "dave", HashAPIKey("dave"))
+
+	got, err := repo.Members(r.ID)
+	if err != nil {
+		t.Fatalf("Members: %v", err)
+	}
+
+	var names []string
+	for _, u := range got {
+		names = append(names, u.Name)
+	}
+	// Chat shows al, Bob and Zed; dave never joined.
+	if want := []string{"carol", "Bob", "alice"}; !slices.Equal(names, want) {
+		t.Fatalf("expected %v, got %v", want, names)
+	}
+	if got[0].Profile == nil || got[0].Profile.DisplayName != "al" || got[1].Profile != nil {
+		t.Errorf("expected carol's profile and none for Bob, got %+v and %+v", got[0].Profile, got[1].Profile)
 	}
 }
 

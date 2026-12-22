@@ -37,7 +37,7 @@ CLI subcommands (via `./bin/chatatui`):
 - **api/**: Chi router and handlers
   - `handler.go`: route setup and middleware wiring (Logger, Recoverer, Heartbeat, API-key auth, rate limiting)
   - `register_handler.go`: `POST /register`
-  - `rooms_handler.go`: `GET /rooms`, `POST /rooms`
+  - `rooms_handler.go`: `GET /rooms`, `POST /rooms`, `GET /rooms/{roomID}/members` (each member's public profile, for the TUI's `m` members page)
   - `profile_handler.go`: `GET /users/me`, `PUT /users/me` (the caller's own profile)
   - `ws_handler.go`: `GET /ws/{roomID}` WebSocket endpoint
   - `errors.go`: JSON error responses

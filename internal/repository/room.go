@@ -57,6 +57,19 @@ func (r *RoomRepository) AddMember(roomID, userID uuid.UUID) error {
 	return r.db.Exec("INSERT INTO room_members (room_id, user_id) VALUES (?, ?) ON CONFLICT DO NOTHING", roomID, userID).Error
 }
 
+// Ordered by the name that chat shows: the display name, or the user name when there is none.
+// shortcut: no limit, so a room that every user has joined returns every user; add paging when rooms get large.
+func (r *RoomRepository) Members(roomID uuid.UUID) ([]User, error) {
+	var users []User
+	err := r.db.Preload("Profile").
+		Joins("JOIN room_members ON room_members.user_id = users.id").
+		Joins("LEFT JOIN user_profiles ON user_profiles.user_id = users.id").
+		Where("room_members.room_id = ?", roomID).
+		Order("lower(coalesce(nullif(user_profiles.display_name, ''), users.name))").
+		Find(&users).Error
+	return users, err
+}
+
 func (r *RoomRepository) RemoveMember(roomID, userID uuid.UUID) error {
 	return r.db.Exec("DELETE FROM room_members WHERE room_id = ? AND user_id = ?", roomID, userID).Error
 }

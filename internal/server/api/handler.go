@@ -77,6 +77,7 @@ func (h *Handler) Routes() chi.Router {
 
 		r.Get("/rooms", h.roomsHandler.List)
 		r.Post("/rooms", h.roomsHandler.Create)
+		r.Get("/rooms/{roomID}/members", h.roomsHandler.Members)
 		r.Get("/ws/{roomID}", h.wsHandler.Handle)
 		r.Get("/users/me", h.profileHandler.Get)
 		r.Put("/users/me", h.profileHandler.Update)

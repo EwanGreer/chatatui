@@ -23,6 +23,7 @@ const (
 	focusInput
 	focusCreateRoom
 	focusProfile
+	focusMembers
 )
 
 type connState int
@@ -66,6 +67,9 @@ type Model struct {
 	profileInputs   []textinput.Model
 	profileIndex    int
 	profileStatus   string
+	members         []map[string]string // nil until the server answers
+	memberIndex     int
+	memberRoom      Room
 	location        *time.Location
 }
 
@@ -93,6 +97,7 @@ type (
 	reconnectMsg    string
 	profileMsg      map[string]string
 	profileSavedMsg map[string]string
+	membersMsg      []map[string]string
 	// A struct, not an error type: the errMsg case in Update's type switch matches every error.
 	profileErrMsg struct{ err error }
 )

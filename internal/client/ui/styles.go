@@ -16,6 +16,7 @@ const (
 
 	layoutProfileLabelWidth = 14 // label column on the profile page
 	layoutProfileInputWidth = 36 // profile fields; a longer bio scrolls inside its field
+	layoutMemberRows        = 15 // members listed at once, so the members page fits an 80×24 terminal
 )
 
 // Color palette.
@@ -50,4 +51,9 @@ var (
 			Width(42)
 	styleModalTitle = lipgloss.NewStyle().Foreground(colorFocus).Bold(true)
 	styleModalHelp  = lipgloss.NewStyle().Foreground(colorMuted)
+
+	stylePage = lipgloss.NewStyle().
+			Border(lipgloss.RoundedBorder()).
+			BorderForeground(colorFocus).
+			Padding(1, 2)
 )

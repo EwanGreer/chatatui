@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"fmt"
 	"sort"
 	"strings"
@@ -39,6 +40,9 @@ func (m Model) View() string {
 	}
 	if m.focus == focusProfile {
 		view = m.renderProfilePage()
+	}
+	if m.focus == focusMembers {
+		view = m.renderMembersPage()
 	}
 
 	return lipgloss.Sprint(view)
@@ -168,7 +172,7 @@ func placeOver(bg, fg string) string {
 }
 
 func (m Model) renderProfilePage() string {
-	rows := []string{styleModalTitle.Render("Your Profile"), m.profileSummary(), ""}
+	rows := []string{styleModalTitle.Render("Your Profile"), m.profileSummary(m.profile, m.config.APIKey), ""}
 	for i, f := range profileFields {
 		labelStyle := styleMuted
 		if i == m.profileIndex {
@@ -182,29 +186,66 @@ func (m Model) renderProfilePage() string {
 	}
 	rows = append(rows, "", m.profileStatus, styleModalHelp.Render("Tab/↑/↓ to move, Enter to save, Esc to go back"))
 
-	page := lipgloss.NewStyle().
-		Border(lipgloss.RoundedBorder()).
-		BorderForeground(colorFocus).
-		Padding(1, 2).
-		Width(62).
-		Render(lipgloss.JoinVertical(lipgloss.Left, rows...))
-
+	page := stylePage.Width(62).Render(lipgloss.JoinVertical(lipgloss.Left, rows...))
 	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, page)
 }
 
-// docs/TUI-PRD.md U-14 asks for these three items on the profile page.
-func (m Model) profileSummary() string {
-	if m.profile == nil {
+// docs/TUI-PRD.md U-14 asks for these three items on the profile page. Give no key for another user's profile.
+func (m Model) profileSummary(p map[string]string, key string) string {
+	if p == nil {
 		return styleMuted.Render("Loading...")
 	}
-	parts := []string{"@" + m.profile["name"]}
-	if joined, err := time.Parse(time.RFC3339, m.profile["created_at"]); err == nil {
+	parts := []string{"@" + p["name"]}
+	if joined, err := time.Parse(time.RFC3339, p["created_at"]); err == nil {
 		parts = append(parts, "joined "+joined.In(m.location).Format("2 Jan 2006"))
 	}
-	if key := m.config.APIKey; len(key) > 8 {
+	if len(key) > 8 {
 		parts = append(parts, "key "+key[:4]+"…"+key[len(key)-4:])
 	}
 	return styleMuted.Render(strings.Join(parts, " · "))
+}
+
+func (m Model) renderMembersPage() string {
+	var list []string
+	switch {
+	case m.members == nil:
+		list = append(list, styleMuted.Render("Loading..."))
+	case len(m.members) == 0:
+		list = append(list, styleMuted.Render("(no members)"))
+	}
+	// Scroll the list only as far as it takes to keep the chosen member in view.
+	start := max(m.memberIndex-layoutMemberRows+1, 0)
+	for i, p := range m.members[start:min(start+layoutMemberRows, len(m.members))] {
+		prefix := "  "
+		if start+i == m.memberIndex {
+			prefix = "> "
+		}
+		name := ansi.Truncate(cmp.Or(p["display_name"], p["name"]), layoutSidebarWidth-len(prefix), "…")
+		list = append(list, prefix+lipgloss.NewStyle().Foreground(lipgloss.Color(p["color"])).Render(name))
+	}
+
+	var detail []string
+	if m.memberIndex < len(m.members) {
+		p := m.members[m.memberIndex]
+		detail = append(detail, m.profileSummary(p, ""), "")
+		for _, f := range profileFields {
+			detail = append(detail, lipgloss.JoinHorizontal(lipgloss.Top,
+				styleMuted.Width(layoutProfileLabelWidth).Render(f.label),
+				lipgloss.NewStyle().Width(layoutProfileInputWidth).Render(p[f.key]),
+			))
+		}
+	}
+
+	// Both columns have a fixed width, so the page does not change size when the list loads or the choice moves.
+	body := lipgloss.JoinHorizontal(lipgloss.Top,
+		lipgloss.NewStyle().Width(layoutSidebarWidth).MarginRight(2).Render(strings.Join(list, "\n")),
+		lipgloss.NewStyle().Width(layoutProfileLabelWidth+layoutProfileInputWidth).Render(strings.Join(detail, "\n")),
+	)
+	page := stylePage.Render(lipgloss.JoinVertical(lipgloss.Left,
+		styleModalTitle.Render("Members of "+m.memberRoom.Name), "", body, "",
+		m.profileStatus, styleModalHelp.Render("↑/↓ to choose, Esc to go back"),
+	))
+	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, page)
 }
 
 func (m Model) typingLine() string {
@@ -266,6 +307,7 @@ func (m Model) renderHelp() string {
 		{"j/k", "navigate"},
 		{"n", "new room"},
 		{"p", "profile"},
+		{"m", "members"},
 		{"r", "refresh"},
 		{"enter", "join/send"},
 		{"q/ctrl+c", "quit"},

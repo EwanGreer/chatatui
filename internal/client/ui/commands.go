@@ -87,8 +87,8 @@ func (m Model) createRoom(name string) tea.Cmd {
 
 func (m Model) fetchProfile() tea.Cmd {
 	return func() tea.Msg {
-		p, err := m.profileRequest(http.MethodGet, nil)
-		if err != nil {
+		var p map[string]string
+		if err := m.apiRequest(http.MethodGet, "/users/me", nil, &p); err != nil {
 			return profileErrMsg{err}
 		}
 		return profileMsg(p)
@@ -97,34 +97,44 @@ func (m Model) fetchProfile() tea.Cmd {
 
 func (m Model) saveProfile(p map[string]string) tea.Cmd {
 	return func() tea.Msg {
-		saved, err := m.profileRequest(http.MethodPut, p)
-		if err != nil {
+		var saved map[string]string
+		if err := m.apiRequest(http.MethodPut, "/users/me", p, &saved); err != nil {
 			return profileErrMsg{err}
 		}
 		return profileSavedMsg(saved)
 	}
 }
 
-func (m Model) profileRequest(method string, body map[string]string) (map[string]string, error) {
+func (m Model) fetchMembers(roomID string) tea.Cmd {
+	return func() tea.Msg {
+		var members []map[string]string
+		if err := m.apiRequest(http.MethodGet, "/rooms/"+roomID+"/members", nil, &members); err != nil {
+			return profileErrMsg{err}
+		}
+		return membersMsg(members)
+	}
+}
+
+func (m Model) apiRequest(method, path string, body, out any) error {
 	var reqBody io.Reader
 	if body != nil {
 		data, err := json.Marshal(body)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		reqBody = bytes.NewReader(data)
 	}
 
-	req, err := http.NewRequest(method, m.config.httpURL("/users/me"), reqBody)
+	req, err := http.NewRequest(method, m.config.httpURL(path), reqBody)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	req.Header.Set("Authorization", m.config.APIKey)
 	req.Header.Set("Content-Type", "application/json")
 
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer func() { _ = resp.Body.Close() }()
 
@@ -134,14 +144,12 @@ func (m Model) profileRequest(method string, body map[string]string) (map[string
 			Error string `json:"error"`
 		}
 		if json.NewDecoder(resp.Body).Decode(&apiErr) == nil && apiErr.Error != "" {
-			return nil, errors.New(apiErr.Error)
+			return errors.New(apiErr.Error)
 		}
-		return nil, fmt.Errorf("server returned %d", resp.StatusCode)
+		return fmt.Errorf("server returned %d", resp.StatusCode)
 	}
 
-	var p map[string]string
-	err = json.NewDecoder(resp.Body).Decode(&p)
-	return p, err
+	return json.NewDecoder(resp.Body).Decode(out)
 }
 
 func (m Model) tickCmd() tea.Cmd {

@@ -107,6 +107,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 
+	case membersMsg:
+		m.members = msg
+		m.memberIndex = 0
+		return m, nil
+
 	case profileErrMsg:
 		m.profileStatus = styleError.Render(msg.err.Error())
 		return m, nil
@@ -127,6 +132,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.KeyMsg:
 		if m.focus == focusProfile {
 			return m.updateProfile(msg)
+		}
+		if m.focus == focusMembers {
+			return m.updateMembers(msg)
 		}
 		switch msg.String() {
 		case "ctrl+c":
@@ -158,6 +166,14 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.profileStatus = ""
 				m.setFocus(focusProfile)
 				return m, m.fetchProfile()
+			}
+		case "m":
+			if m.focus == focusRooms && m.roomIndex < len(m.rooms) {
+				m.memberRoom = m.rooms[m.roomIndex]
+				m.members, m.memberIndex = nil, 0
+				m.profileStatus = ""
+				m.setFocus(focusMembers)
+				return m, m.fetchMembers(m.memberRoom.ID)
 			}
 		case "esc":
 			if m.focus == focusCreateRoom {
@@ -363,4 +379,23 @@ func (m *Model) moveProfileFocus(step int) {
 	m.profileInputs[m.profileIndex].Blur()
 	m.profileIndex = (m.profileIndex + step + n) % n
 	m.profileInputs[m.profileIndex].Focus()
+}
+
+// The members page takes every key, so keys such as tab and enter do not act on the main layout behind it.
+func (m Model) updateMembers(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	switch msg.String() {
+	case "ctrl+c":
+		return m, tea.Quit
+	case "esc":
+		m.setFocus(focusRooms)
+	case "up", "k":
+		if m.memberIndex > 0 {
+			m.memberIndex--
+		}
+	case "down", "j":
+		if m.memberIndex < len(m.members)-1 {
+			m.memberIndex++
+		}
+	}
+	return m, nil
 }

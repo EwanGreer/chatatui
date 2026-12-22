@@ -2,6 +2,7 @@ package ui
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -73,6 +74,44 @@ func TestProfilePage_ShowsServerError(t *testing.T) {
 	m, _ = update(t, m, m.saveProfile(map[string]string{"color": "orange"})())
 
 	assert.Contains(t, m.profileStatus, "color must be a hex code like #ff8800")
+}
+
+func TestMembersPage_ScrollsToTheChosenMember(t *testing.T) {
+	var members []map[string]string
+	for i := range 20 {
+		members = append(members, map[string]string{"name": fmt.Sprintf("user%02d", i)})
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "/rooms/r1/members", r.URL.Path)
+		assert.Equal(t, "key", r.Header.Get("Authorization"))
+		assert.NoError(t, json.NewEncoder(w).Encode(members))
+	}))
+	defer srv.Close()
+
+	m := *NewModel(Config{ServerAddr: srv.URL, APIKey: "key"})
+	m, _ = update(t, m, tea.WindowSizeMsg{Width: 100, Height: 40})
+	m, _ = update(t, m, roomsMsg{{ID: "r1", Name: "General"}})
+	m.setFocus(focusRooms)
+
+	m, cmd := update(t, m, runes("m"))
+	require.Equal(t, focusMembers, m.focus)
+	m, _ = update(t, m, cmd())
+	// One j more than it takes to reach the last member, which must stay chosen.
+	for range members {
+		m, _ = update(t, m, runes("j"))
+	}
+
+	view := ansi.Strip(m.View())
+	assert.Contains(t, view, "> user19")
+	assert.Contains(t, view, "@user19")
+	assert.NotContains(t, view, "user00", "the list must scroll to keep the chosen member in view")
+
+	m, _ = update(t, m, tea.KeyMsg{Type: tea.KeyEsc})
+	assert.Equal(t, focusRooms, m.focus)
+
+	// Opened again, the page must not keep the old place while the new list loads.
+	m, _ = update(t, m, runes("m"))
+	assert.Contains(t, ansi.Strip(m.View()), "Loading...")
 }
 
 func TestCreateRoomModal_InputFillsModal(t *testing.T) {
