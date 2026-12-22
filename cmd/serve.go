@@ -52,7 +52,8 @@ var serveCmd = &cobra.Command{
 		}
 
 		svc := service.NewChatService(database.Rooms(), database.Messages())
-		handler := api.NewHandler(hub.NewHub(), database.Users(), database.Users(), database.Rooms(), svc, cfg, rateLimiter)
+		userSvc := service.NewUserService(database.Users())
+		handler := api.NewHandler(hub.NewHub(), database.Users(), userSvc, database.Rooms(), database.Users(), svc, cfg, rateLimiter)
 		srv := server.NewChatServer(handler, cfg.Addr, database)
 
 		go func() {

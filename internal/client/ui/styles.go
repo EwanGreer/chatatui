@@ -13,6 +13,9 @@ const (
 	layoutInputPadding   = 2 // horizontal padding inside input
 	layoutViewportBorder = 2 // viewport border top + bottom
 	layoutTypingLine     = 1 // typing indicator row beneath viewport
+
+	layoutProfileLabelWidth = 14 // label column on the profile page
+	layoutProfileInputWidth = 36 // profile fields; a longer bio scrolls inside its field
 )
 
 // Color palette.
@@ -29,6 +32,7 @@ const (
 var (
 	styleError   = lipgloss.NewStyle().Foreground(colorError)
 	styleWarning = lipgloss.NewStyle().Foreground(colorWarning)
+	styleSuccess = lipgloss.NewStyle().Foreground(colorSuccess)
 	styleMuted   = lipgloss.NewStyle().Foreground(colorMuted)
 	styleBold    = lipgloss.NewStyle().Bold(true)
 

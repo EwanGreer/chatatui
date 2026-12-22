@@ -91,6 +91,21 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case reconnectMsg:
 		return m, m.connectToRoom(string(msg))
 
+	case profileMsg:
+		m.profile = msg
+		for i, f := range profileFields {
+			m.profileInputs[i].SetValue(msg[f.key])
+		}
+		return m, nil
+
+	case profileSavedMsg:
+		m.profileStatus = styleSuccess.Render("Saved")
+		return m, nil
+
+	case profileErrMsg:
+		m.profileStatus = styleError.Render(msg.err.Error())
+		return m, nil
+
 	case errMsg:
 		if m.connectedTo != "" {
 			delay := m.reconnectDelay
@@ -105,6 +120,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case tea.KeyMsg:
+		if m.focus == focusProfile {
+			return m.updateProfile(msg)
+		}
 		switch msg.String() {
 		case "ctrl+c":
 			return m, tea.Quit
@@ -129,6 +147,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if m.focus == focusRooms {
 				m.setFocus(focusCreateRoom)
 				return m, nil
+			}
+		case "p":
+			if m.focus == focusRooms {
+				m.profileStatus = ""
+				m.setFocus(focusProfile)
+				return m, m.fetchProfile()
 			}
 		case "esc":
 			if m.focus == focusCreateRoom {
@@ -273,6 +297,9 @@ func (m *Model) setFocus(f focus) {
 	if m.focus == focusCreateRoom {
 		m.createRoomInput.Blur()
 	}
+	if m.focus == focusProfile {
+		m.profileInputs[m.profileIndex].Blur()
+	}
 	m.focus = f
 	if f == focusInput {
 		m.input.Focus()
@@ -280,4 +307,43 @@ func (m *Model) setFocus(f focus) {
 	if f == focusCreateRoom {
 		m.createRoomInput.Focus()
 	}
+	if f == focusProfile {
+		m.profileInputs[m.profileIndex].Focus()
+	}
+}
+
+// The profile page takes every key, so letters such as q and j go into the fields and do not run the main layout's shortcuts.
+func (m Model) updateProfile(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	switch msg.String() {
+	case "ctrl+c":
+		return m, tea.Quit
+	case "esc":
+		m.setFocus(focusRooms)
+		return m, nil
+	case "tab", "down":
+		m.moveProfileFocus(1)
+		return m, nil
+	case "shift+tab", "up":
+		m.moveProfileFocus(-1)
+		return m, nil
+	case "enter":
+		values := make(map[string]string, len(profileFields))
+		for i, f := range profileFields {
+			values[f.key] = m.profileInputs[i].Value()
+		}
+		m.profileStatus = styleMuted.Render("Saving...")
+		return m, m.saveProfile(values)
+	}
+
+	m.profileStatus = ""
+	var cmd tea.Cmd
+	m.profileInputs[m.profileIndex], cmd = m.profileInputs[m.profileIndex].Update(msg)
+	return m, cmd
+}
+
+func (m *Model) moveProfileFocus(step int) {
+	n := len(m.profileInputs)
+	m.profileInputs[m.profileIndex].Blur()
+	m.profileIndex = (m.profileIndex + step + n) % n
+	m.profileInputs[m.profileIndex].Focus()
 }

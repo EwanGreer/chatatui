@@ -17,6 +17,10 @@ type MessageStore interface {
 	GetByRoom(roomID uuid.UUID, limit, offset int) ([]repository.Message, error)
 }
 
+type UserStore interface {
+	Create(user *repository.User) error
+}
+
 type RoomInfo struct {
 	ID   uuid.UUID
 	Name string

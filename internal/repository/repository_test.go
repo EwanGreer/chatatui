@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"os"
 	"testing"
 	"time"
@@ -118,8 +119,8 @@ func TestUserRepository_DuplicateAPIKey_Rejected(t *testing.T) {
 	if err := repo.Create(&User{Name: "alice", APIKey: key}); err != nil {
 		t.Fatalf("first Create: %v", err)
 	}
-	if err := repo.Create(&User{Name: "bob", APIKey: key}); err == nil {
-		t.Fatal("expected unique constraint violation, got nil")
+	if err := repo.Create(&User{Name: "bob", APIKey: key}); err == nil || errors.Is(err, ErrDuplicateName) {
+		t.Fatalf("expected a unique violation that is not ErrDuplicateName, got %v", err)
 	}
 }
 
@@ -161,6 +162,49 @@ func TestUserProfile_DeletedWithUser(t *testing.T) {
 	}
 	if n := profiles(); n != 0 {
 		t.Errorf("expected profile deleted with its user, got %d", n)
+	}
+}
+
+func TestUserRepository_DuplicateName_RejectedRegardlessOfCase(t *testing.T) {
+	truncate(t)
+	createUser(t, "Alice", HashAPIKey("k1"))
+
+	err := NewUserRepository(testDB).Create(&User{Name: "alice", APIKey: HashAPIKey("k2")})
+	if !errors.Is(err, ErrDuplicateName) {
+		t.Fatalf("expected ErrDuplicateName, got %v", err)
+	}
+}
+
+func TestUserRepository_SaveProfile(t *testing.T) {
+	truncate(t)
+	u := createUser(t, "alice", HashAPIKey("k1"))
+	repo := NewUserRepository(testDB)
+
+	got, err := repo.GetProfile(u.ID)
+	if err != nil || got.UserID != u.ID || got.DisplayName != "" {
+		t.Fatalf("expected an empty profile before the first save, got %+v, %v", got, err)
+	}
+
+	if err := repo.SaveProfile(&UserProfile{UserID: u.ID, DisplayName: "Alice", Timezone: "Europe/London"}); err != nil {
+		t.Fatalf("first SaveProfile: %v", err)
+	}
+	first, err := repo.GetProfile(u.ID)
+	if err != nil || first.CreatedAt.IsZero() {
+		t.Fatalf("expected the saved profile with created_at, got %+v, %v", first, err)
+	}
+
+	if err := repo.SaveProfile(&UserProfile{UserID: u.ID, DisplayName: "Al"}); err != nil {
+		t.Fatalf("second SaveProfile: %v", err)
+	}
+	got, err = repo.GetProfile(u.ID)
+	if err != nil {
+		t.Fatalf("GetProfile: %v", err)
+	}
+	if got.DisplayName != "Al" || got.Timezone != "" {
+		t.Errorf("expected the second save to replace every field, got %+v", got)
+	}
+	if !got.CreatedAt.Equal(first.CreatedAt) {
+		t.Errorf("expected created_at to stay %v, got %v", first.CreatedAt, got.CreatedAt)
 	}
 }
 

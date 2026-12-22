@@ -22,7 +22,7 @@ func TestRoutes_WithoutRateLimiter(t *testing.T) {
 	rooms.EXPECT().List(mock.Anything, 0).Return(nil, nil)
 
 	// serve passes a nil rate limiter when Redis is unreachable at startup.
-	router := NewHandler(hub.NewHub(), users, nil, rooms, nil, config.ServerConfig{}, nil).Routes()
+	router := NewHandler(hub.NewHub(), users, nil, rooms, nil, nil, config.ServerConfig{}, nil).Routes()
 
 	req := httptest.NewRequest(http.MethodGet, "/rooms", nil)
 	req.Header.Set("Authorization", "key")
@@ -33,7 +33,7 @@ func TestRoutes_WithoutRateLimiter(t *testing.T) {
 }
 
 func TestRoutes_ErrorsAreJSON(t *testing.T) {
-	router := NewHandler(hub.NewHub(), nil, nil, nil, nil, config.ServerConfig{}, nil).Routes()
+	router := NewHandler(hub.NewHub(), nil, nil, nil, nil, nil, config.ServerConfig{}, nil).Routes()
 
 	tests := []struct {
 		method, path, body string

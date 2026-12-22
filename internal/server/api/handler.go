@@ -31,9 +31,10 @@ type Handler struct {
 	wsHandler       *WSHandler
 	registerHandler *RegisterHandler
 	roomsHandler    *RoomsHandler
+	profileHandler  *ProfileHandler
 }
 
-func NewHandler(h *hub.Hub, users middleware.UserLookup, userStore UserStore, roomStore RoomStore, svc ChatService, cfg config.ServerConfig, rl *middleware.RateLimiter) *Handler {
+func NewHandler(h *hub.Hub, users middleware.UserLookup, userService UserService, roomStore RoomStore, profileStore ProfileStore, svc ChatService, cfg config.ServerConfig, rl *middleware.RateLimiter) *Handler {
 	r := chi.NewRouter()
 	r.Use(chimw.Logger)
 	r.Use(chimw.Recoverer)
@@ -51,8 +52,9 @@ func NewHandler(h *hub.Hub, users middleware.UserLookup, userStore UserStore, ro
 		RateLimiter:     rl,
 		userLookup:      users,
 		wsHandler:       NewWSHandler(h, svc, cfg.MessageHistoryLimit, newLimiter),
-		registerHandler: NewRegisterHandler(userStore),
+		registerHandler: NewRegisterHandler(userService),
 		roomsHandler:    NewRoomsHandler(roomStore, cfg.RoomListLimit),
+		profileHandler:  NewProfileHandler(profileStore),
 	}
 }
 
@@ -76,6 +78,8 @@ func (h *Handler) Routes() chi.Router {
 		r.Get("/rooms", h.roomsHandler.List)
 		r.Post("/rooms", h.roomsHandler.Create)
 		r.Get("/ws/{roomID}", h.wsHandler.Handle)
+		r.Get("/users/me", h.profileHandler.Get)
+		r.Put("/users/me", h.profileHandler.Update)
 	})
 
 	return h.Router

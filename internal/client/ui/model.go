@@ -19,6 +19,7 @@ const (
 	focusMessages
 	focusInput
 	focusCreateRoom
+	focusProfile
 )
 
 type connState int
@@ -58,6 +59,22 @@ type Model struct {
 	reconnectDelay  time.Duration
 	typingUsers     map[string]time.Time
 	lastTypingSent  time.Time
+	profile         map[string]string
+	profileInputs   []textinput.Model
+	profileIndex    int
+	profileStatus   string
+}
+
+var profileFields = []struct {
+	key, label, placeholder string
+	limit                   int
+}{
+	{"display_name", "Display name", "", limits.MaxDisplayNameLength},
+	{"pronouns", "Pronouns", "they/them", limits.MaxPronounsLength},
+	{"color", "Name color", "#ff8800", len("#ff8800")},
+	{"status_text", "Status", "In a meeting", limits.MaxStatusTextLength},
+	{"bio", "Bio", "", limits.MaxBioLength},
+	{"timezone", "Timezone", "Europe/London", limits.MaxTimezoneLength},
 }
 
 type (
@@ -67,9 +84,13 @@ type (
 		roomID string
 		conn   *websocket.Conn
 	}
-	roomCreatedMsg Room
-	tickMsg        time.Time
-	reconnectMsg   string
+	roomCreatedMsg  Room
+	tickMsg         time.Time
+	reconnectMsg    string
+	profileMsg      map[string]string
+	profileSavedMsg struct{}
+	// A struct, not an error type: the errMsg case in Update's type switch matches every error.
+	profileErrMsg struct{ err error }
 )
 
 type incomingMsg struct {
@@ -99,10 +120,19 @@ func NewModel(cfg Config) *Model {
 	createInput.CharLimit = limits.MaxRoomNameLength
 	createInput.Width = 30
 
+	profileInputs := make([]textinput.Model, len(profileFields))
+	for i, f := range profileFields {
+		profileInputs[i] = textinput.New()
+		profileInputs[i].Placeholder = f.placeholder
+		profileInputs[i].CharLimit = f.limit
+		profileInputs[i].Width = layoutProfileInputWidth
+	}
+
 	return &Model{
 		config:          cfg,
 		input:           ti,
 		createRoomInput: createInput,
+		profileInputs:   profileInputs,
 		rooms:           []Room{},
 		messages:        []incomingMsg{},
 		focus:           focusInput,

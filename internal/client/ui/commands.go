@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"time"
 
@@ -81,6 +83,64 @@ func (m Model) createRoom(name string) tea.Cmd {
 
 		return roomCreatedMsg(room)
 	}
+}
+
+func (m Model) fetchProfile() tea.Cmd {
+	return func() tea.Msg {
+		p, err := m.profileRequest(http.MethodGet, nil)
+		if err != nil {
+			return profileErrMsg{err}
+		}
+		return profileMsg(p)
+	}
+}
+
+func (m Model) saveProfile(p map[string]string) tea.Cmd {
+	return func() tea.Msg {
+		if _, err := m.profileRequest(http.MethodPut, p); err != nil {
+			return profileErrMsg{err}
+		}
+		return profileSavedMsg{}
+	}
+}
+
+func (m Model) profileRequest(method string, body map[string]string) (map[string]string, error) {
+	var reqBody io.Reader
+	if body != nil {
+		data, err := json.Marshal(body)
+		if err != nil {
+			return nil, err
+		}
+		reqBody = bytes.NewReader(data)
+	}
+
+	req, err := http.NewRequest(method, m.config.httpURL("/users/me"), reqBody)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", m.config.APIKey)
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	if resp.StatusCode != http.StatusOK {
+		// The server's message names the field that is wrong, so show it and not only the status code.
+		var apiErr struct {
+			Error string `json:"error"`
+		}
+		if json.NewDecoder(resp.Body).Decode(&apiErr) == nil && apiErr.Error != "" {
+			return nil, errors.New(apiErr.Error)
+		}
+		return nil, fmt.Errorf("server returned %d", resp.StatusCode)
+	}
+
+	var p map[string]string
+	err = json.NewDecoder(resp.Body).Decode(&p)
+	return p, err
 }
 
 func (m Model) tickCmd() tea.Cmd {

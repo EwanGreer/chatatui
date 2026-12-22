@@ -38,6 +38,7 @@ CLI subcommands (via `./bin/chatatui`):
   - `handler.go`: route setup and middleware wiring (Logger, Recoverer, Heartbeat, API-key auth, rate limiting)
   - `register_handler.go`: `POST /register`
   - `rooms_handler.go`: `GET /rooms`, `POST /rooms`
+  - `profile_handler.go`: `GET /users/me`, `PUT /users/me` (the caller's own profile)
   - `ws_handler.go`: `GET /ws/{roomID}` WebSocket endpoint
   - `errors.go`: JSON error responses
 - **hub/**: in-memory real-time core
@@ -49,6 +50,7 @@ CLI subcommands (via `./bin/chatatui`):
 
 ### Service (`internal/service/`)
 - **chat.go**: business logic (rooms, members, message history, persistence)
+- **user.go**: registration; turns the repository's `ErrDuplicateName` (from the unique index on `lower(name)`) into `ErrNameTaken`
 
 ### Repository (`internal/repository/`)
 - **postgres.go**: GORM Postgres connection and auto-migration

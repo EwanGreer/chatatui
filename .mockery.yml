@@ -17,6 +17,7 @@ packages:
     interfaces:
       RoomStore:
       MessageStore:
+      UserStore:
   github.com/EwanGreer/chatatui/internal/middleware:
     interfaces:
       RateLimitCache:
@@ -24,5 +25,6 @@ packages:
   github.com/EwanGreer/chatatui/internal/server/api:
     interfaces:
       ChatService:
-      UserStore:
+      UserService:
       RoomStore:
+      ProfileStore:

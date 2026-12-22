@@ -1,23 +1,27 @@
 package api
 
 import (
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
+	"regexp"
 
-	"github.com/EwanGreer/chatatui/internal/repository"
+	"github.com/EwanGreer/chatatui/internal/service"
 )
 
-type UserStore interface {
-	Create(user *repository.User) error
+// docs/PRD.md R-09: names are handles, so no spaces.
+var validName = regexp.MustCompile(`^[A-Za-z0-9_-]{3,24}$`)
+
+type UserService interface {
+	Register(name string) (apiKey string, err error)
 }
 
 type RegisterHandler struct {
-	users UserStore
+	users UserService
 }
 
-func NewRegisterHandler(users UserStore) *RegisterHandler {
+func NewRegisterHandler(users UserService) *RegisterHandler {
 	return &RegisterHandler{users: users}
 }
 
@@ -41,30 +45,21 @@ func (h *RegisterHandler) Handle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	apiKey, err := generateAPIKey()
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "INTERNAL_ERROR", "failed to generate api key")
+	if !validName.MatchString(req.Name) {
+		writeError(w, http.StatusBadRequest, "INVALID_NAME", "name must be 3-24 letters, digits, hyphens or underscores")
 		return
 	}
 
-	user := &repository.User{
-		Name:   req.Name,
-		APIKey: repository.HashAPIKey(apiKey),
+	apiKey, err := h.users.Register(req.Name)
+	if errors.Is(err, service.ErrNameTaken) {
+		writeError(w, http.StatusConflict, "NAME_TAKEN", fmt.Sprintf("name %q is already taken", req.Name))
+		return
 	}
-
-	if err := h.users.Create(user); err != nil {
+	if err != nil {
 		writeError(w, http.StatusInternalServerError, "INTERNAL_ERROR", "failed to create user")
 		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(registerResponse{APIKey: apiKey})
-}
-
-func generateAPIKey() (string, error) {
-	bytes := make([]byte, 32)
-	if _, err := rand.Read(bytes); err != nil {
-		return "", err
-	}
-	return hex.EncodeToString(bytes), nil
 }

@@ -36,6 +36,9 @@ func (m Model) View() string {
 	if m.focus == focusCreateRoom {
 		view = m.renderCreateRoomModal()
 	}
+	if m.focus == focusProfile {
+		view = m.renderProfilePage()
+	}
 
 	return view
 }
@@ -168,6 +171,46 @@ func (m Model) renderCreateRoomModal() string {
 	)
 }
 
+func (m Model) renderProfilePage() string {
+	rows := []string{styleModalTitle.Render("Your Profile"), m.profileSummary(), ""}
+	for i, f := range profileFields {
+		labelStyle := styleMuted
+		if i == m.profileIndex {
+			labelStyle = styleBold
+		}
+		row := labelStyle.Width(layoutProfileLabelWidth).Render(f.label) + m.profileInputs[i].View()
+		if v := m.profileInputs[i].Value(); f.key == "color" && len(v) == len("#ff8800") {
+			row += " " + lipgloss.NewStyle().Foreground(lipgloss.Color(v)).Render("██")
+		}
+		rows = append(rows, row)
+	}
+	rows = append(rows, "", m.profileStatus, styleModalHelp.Render("Tab/↑/↓ to move, Enter to save, Esc to go back"))
+
+	page := lipgloss.NewStyle().
+		Border(lipgloss.RoundedBorder()).
+		BorderForeground(colorFocus).
+		Padding(1, 2).
+		Width(60).
+		Render(lipgloss.JoinVertical(lipgloss.Left, rows...))
+
+	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, page)
+}
+
+// docs/TUI-PRD.md U-14 asks for these three items on the profile page.
+func (m Model) profileSummary() string {
+	if m.profile == nil {
+		return styleMuted.Render("Loading...")
+	}
+	parts := []string{"@" + m.profile["name"]}
+	if joined, err := time.Parse(time.RFC3339, m.profile["created_at"]); err == nil {
+		parts = append(parts, "joined "+joined.Local().Format("2 Jan 2006"))
+	}
+	if key := m.config.APIKey; len(key) > 8 {
+		parts = append(parts, "key "+key[:4]+"…"+key[len(key)-4:])
+	}
+	return styleMuted.Render(strings.Join(parts, " · "))
+}
+
 func (m Model) typingLine() string {
 	var typers []string
 	now := time.Now()
@@ -228,6 +271,7 @@ func (m Model) renderHelp() string {
 		{"tab/←/→", "switch panel"},
 		{"j/k", "navigate"},
 		{"n", "new room"},
+		{"p", "profile"},
 		{"r", "refresh"},
 		{"enter", "join/send"},
 		{"q/ctrl+c", "quit"},
