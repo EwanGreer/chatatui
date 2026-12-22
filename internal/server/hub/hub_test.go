@@ -74,3 +74,20 @@ func TestHub_LeaveAfterShutdownDoesNotPanic(t *testing.T) {
 	})
 	assert.Empty(t, h.Rooms)
 }
+
+func TestHub_OnlineUntilLastConnectionLeaves(t *testing.T) {
+	h := NewHub()
+	userID := uuid.New()
+	first := NewClient(nil, userID, uuid.New(), "u")
+	second := NewClient(nil, userID, uuid.New(), "u")
+	firstRoom := h.Join(first.RoomID, first)
+	secondRoom := h.Join(second.RoomID, second)
+	require.True(t, h.Online(userID))
+
+	h.Leave(firstRoom, first)
+	assert.True(t, h.Online(userID), "the second connection is still open")
+
+	h.Leave(secondRoom, second)
+	assert.False(t, h.Online(userID))
+	assert.Empty(t, h.online, "a user who left must not keep an entry")
+}

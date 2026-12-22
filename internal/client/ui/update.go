@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"context"
+	"maps"
 	"slices"
 	"sort"
 	"time"
@@ -112,6 +114,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.memberIndex = 0
 		return m, nil
 
+	case presenceMsg:
+		maps.Copy(m.presence, msg.changed)
+		return m, msg.next
+
 	case profileErrMsg:
 		m.profileStatus = styleError.Render(msg.err.Error())
 		return m, nil
@@ -171,9 +177,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if m.focus == focusRooms && m.roomIndex < len(m.rooms) {
 				m.memberRoom = m.rooms[m.roomIndex]
 				m.members, m.memberIndex = nil, 0
+				m.presence = map[string]string{}
 				m.profileStatus = ""
 				m.setFocus(focusMembers)
-				return m, m.fetchMembers(m.memberRoom.ID)
+				var ctx context.Context
+				ctx, m.stopPresence = context.WithCancel(context.Background())
+				return m, tea.Batch(m.fetchMembers(m.memberRoom.ID), m.watchPresence(ctx, m.memberRoom.ID))
 			}
 		case "esc":
 			if m.focus == focusCreateRoom {
@@ -332,6 +341,9 @@ func (m *Model) setFocus(f focus) {
 	}
 	if m.focus == focusProfile {
 		m.profileInputs[m.profileIndex].Blur()
+	}
+	if m.focus == focusMembers {
+		m.stopPresence()
 	}
 	m.focus = f
 	if f == focusInput {

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"cmp"
+	"context"
 	"strings"
 	"time"
 
@@ -9,6 +10,7 @@ import (
 	"github.com/EwanGreer/chatatui/internal/limits"
 	"github.com/charmbracelet/bubbles/textinput"
 	"github.com/charmbracelet/bubbles/viewport"
+	tea "github.com/charmbracelet/bubbletea"
 	lipglossv1 "github.com/charmbracelet/lipgloss"
 	"github.com/coder/websocket"
 )
@@ -70,6 +72,8 @@ type Model struct {
 	members         []map[string]string // nil until the server answers
 	memberIndex     int
 	memberRoom      Room
+	presence        map[string]string // by user name, from the members page's stream
+	stopPresence    context.CancelFunc
 	location        *time.Location
 }
 
@@ -98,6 +102,10 @@ type (
 	profileMsg      map[string]string
 	profileSavedMsg map[string]string
 	membersMsg      []map[string]string
+	presenceMsg     struct {
+		changed map[string]string
+		next    tea.Cmd // waits for the next change on the same stream
+	}
 	// A struct, not an error type: the errMsg case in Update's type switch matches every error.
 	profileErrMsg struct{ err error }
 )

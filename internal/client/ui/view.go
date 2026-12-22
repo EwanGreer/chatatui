@@ -220,7 +220,14 @@ func (m Model) renderMembersPage() string {
 		if start+i == m.memberIndex {
 			prefix = "> "
 		}
-		name := ansi.Truncate(cmp.Or(p["display_name"], p["name"]), layoutSidebarWidth-len(prefix), "…")
+		// The dot changes shape and not only colour, so presence also shows with NO_COLOR and to colour-blind users.
+		// The list has presence from when it was loaded; the stream keeps it current.
+		if cmp.Or(m.presence[p["name"]], p["presence"]) == "online" {
+			prefix += styleSuccess.Render("●") + " "
+		} else {
+			prefix += styleMuted.Render("○") + " "
+		}
+		name := ansi.Truncate(cmp.Or(p["display_name"], p["name"]), layoutSidebarWidth-lipgloss.Width(prefix), "…")
 		list = append(list, prefix+lipgloss.NewStyle().Foreground(lipgloss.Color(p["color"])).Render(name))
 	}
 

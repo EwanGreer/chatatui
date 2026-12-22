@@ -1,13 +1,16 @@
 package ui
 
 import (
+	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/EwanGreer/chatatui/internal/server/hub"
@@ -113,6 +116,52 @@ func (m Model) fetchMembers(roomID string) tea.Cmd {
 		}
 		return membersMsg(members)
 	}
+}
+
+func (m Model) watchPresence(ctx context.Context, roomID string) tea.Cmd {
+	return func() tea.Msg {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, m.config.httpURL("/rooms/"+roomID+"/presence"), nil)
+		if err != nil {
+			return presenceEnded(ctx, err)
+		}
+		req.Header.Set("Authorization", m.config.APIKey)
+
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			return presenceEnded(ctx, err)
+		}
+		if resp.StatusCode != http.StatusOK {
+			_ = resp.Body.Close()
+			return presenceEnded(ctx, fmt.Errorf("server returned %d", resp.StatusCode))
+		}
+		// Nothing closes the body here: cancelling ctx does, when the page closes.
+		return nextPresence(ctx, bufio.NewScanner(resp.Body))()
+	}
+}
+
+func nextPresence(ctx context.Context, lines *bufio.Scanner) tea.Cmd {
+	return func() tea.Msg {
+		for lines.Scan() {
+			data, ok := strings.CutPrefix(lines.Text(), "data: ")
+			if !ok {
+				continue
+			}
+			msg := presenceMsg{next: nextPresence(ctx, lines)}
+			if err := json.Unmarshal([]byte(data), &msg.changed); err != nil {
+				return presenceEnded(ctx, err)
+			}
+			return msg
+		}
+		return presenceEnded(ctx, cmp.Or(lines.Err(), errors.New("the server closed the stream")))
+	}
+}
+
+// Closing the page cancels ctx, and that is not an error to show.
+func presenceEnded(ctx context.Context, err error) tea.Msg {
+	if ctx.Err() != nil {
+		return nil
+	}
+	return profileErrMsg{fmt.Errorf("live presence stopped: %w", err)}
 }
 
 func (m Model) apiRequest(method, path string, body, out any) error {

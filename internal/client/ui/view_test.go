@@ -45,9 +45,9 @@ func TestView_Golden(t *testing.T) {
 		"profile": {tab, runes("p"), profileMsg{
 			"name": "ewan", "display_name": "Ewan", "color": "#ff8800", "timezone": "Europe/London",
 		}},
-		// The third name is too wide for the list, so it is cut.
+		// Only ewan is online. The third name is too wide for the list, so it is cut.
 		"members": chat(tab, runes("m"), membersMsg{
-			{"name": "ewan", "display_name": "Ewan", "color": "#ff8800"},
+			{"name": "ewan", "display_name": "Ewan", "color": "#ff8800", "presence": "online"},
 			{
 				"name": "bob", "created_at": "2026-03-04T12:00:00Z", "pronouns": "he/him", "status_text": "In a meeting",
 				"bio": "Writes Go by day and Lisp by night. Keeps bees and a very old cat.", "timezone": "Europe/London",

@@ -53,7 +53,7 @@ func NewHandler(h *hub.Hub, users middleware.UserLookup, userService UserService
 		userLookup:      users,
 		wsHandler:       NewWSHandler(h, svc, profileStore, cfg.MessageHistoryLimit, newLimiter),
 		registerHandler: NewRegisterHandler(userService),
-		roomsHandler:    NewRoomsHandler(roomStore, cfg.RoomListLimit),
+		roomsHandler:    NewRoomsHandler(roomStore, h, cfg.RoomListLimit),
 		profileHandler:  NewProfileHandler(profileStore),
 	}
 }
@@ -78,6 +78,7 @@ func (h *Handler) Routes() chi.Router {
 		r.Get("/rooms", h.roomsHandler.List)
 		r.Post("/rooms", h.roomsHandler.Create)
 		r.Get("/rooms/{roomID}/members", h.roomsHandler.Members)
+		r.Get("/rooms/{roomID}/presence", h.roomsHandler.Presence)
 		r.Get("/ws/{roomID}", h.wsHandler.Handle)
 		r.Get("/users/me", h.profileHandler.Get)
 		r.Put("/users/me", h.profileHandler.Update)

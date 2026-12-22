@@ -76,33 +76,43 @@ func TestProfilePage_ShowsServerError(t *testing.T) {
 	assert.Contains(t, m.profileStatus, "color must be a hex code like #ff8800")
 }
 
-func TestMembersPage_ScrollsToTheChosenMember(t *testing.T) {
-	var members []map[string]string
-	for i := range 20 {
-		members = append(members, map[string]string{"name": fmt.Sprintf("user%02d", i)})
-	}
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		assert.Equal(t, "/rooms/r1/members", r.URL.Path)
-		assert.Equal(t, "key", r.Header.Get("Authorization"))
-		assert.NoError(t, json.NewEncoder(w).Encode(members))
-	}))
-	defer srv.Close()
+func openMembers(t *testing.T, server http.HandlerFunc) (m Model, load, watch tea.Cmd) {
+	t.Helper()
+	srv := httptest.NewServer(server)
+	t.Cleanup(srv.Close)
+	// Runs before Close, which would wait for a stream that a failed test left open.
+	t.Cleanup(srv.CloseClientConnections)
 
-	m := *NewModel(Config{ServerAddr: srv.URL, APIKey: "key"})
+	m = *NewModel(Config{ServerAddr: srv.URL, APIKey: "key"})
 	m, _ = update(t, m, tea.WindowSizeMsg{Width: 100, Height: 40})
 	m, _ = update(t, m, roomsMsg{{ID: "r1", Name: "General"}})
 	m.setFocus(focusRooms)
 
 	m, cmd := update(t, m, runes("m"))
 	require.Equal(t, focusMembers, m.focus)
-	m, _ = update(t, m, cmd())
+	batch := cmd().(tea.BatchMsg)
+	require.Len(t, batch, 2)
+	return m, batch[0], batch[1]
+}
+
+func TestMembersPage_ScrollsToTheChosenMember(t *testing.T) {
+	var members []map[string]string
+	for i := range 20 {
+		members = append(members, map[string]string{"name": fmt.Sprintf("user%02d", i)})
+	}
+	m, load, _ := openMembers(t, func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "/rooms/r1/members", r.URL.Path)
+		assert.Equal(t, "key", r.Header.Get("Authorization"))
+		assert.NoError(t, json.NewEncoder(w).Encode(members))
+	})
+	m, _ = update(t, m, load())
 	// One j more than it takes to reach the last member, which must stay chosen.
 	for range members {
 		m, _ = update(t, m, runes("j"))
 	}
 
 	view := ansi.Strip(m.View())
-	assert.Contains(t, view, "> user19")
+	assert.Contains(t, view, "> ○ user19")
 	assert.Contains(t, view, "@user19")
 	assert.NotContains(t, view, "user00", "the list must scroll to keep the chosen member in view")
 
@@ -163,4 +173,44 @@ func TestMessages_ShowAuthorProfileInViewerTimezone(t *testing.T) {
 	assert.Contains(t, ansi.Strip(m.viewport.View()), "21:00 Ewan G: hi")
 	orange := lipgloss.NewStyle().Foreground(lipgloss.Color("#ff8800"))
 	assert.Equal(t, "21:00 "+orange.Render("Ewan G")+": hi", m.formatMessage(m.messages[0]))
+}
+
+func TestMembersPage_ShowsPresenceChangesUntilClosed(t *testing.T) {
+	closed := make(chan struct{})
+	m, load, watch := openMembers(t, func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "key", r.Header.Get("Authorization"))
+		if r.URL.Path == "/rooms/r1/members" {
+			_, _ = io.WriteString(w, `[{"name":"bob","presence":"offline"}]`)
+			return
+		}
+		assert.Equal(t, "/rooms/r1/presence", r.URL.Path)
+		_, _ = io.WriteString(w, "data: {\"bob\":\"online\"}\n\ndata: {\"bob\":\"offline\"}\n\n")
+		w.(http.Flusher).Flush()
+		<-r.Context().Done()
+		close(closed)
+	})
+
+	// The stream can answer before the list, and the older list must not undo it.
+	m, next := update(t, m, watch())
+	m, _ = update(t, m, load())
+	assert.Contains(t, ansi.Strip(m.View()), "● bob")
+
+	m, next = update(t, m, next())
+	assert.Contains(t, ansi.Strip(m.View()), "○ bob")
+
+	_, _ = update(t, m, tea.KeyMsg{Type: tea.KeyEsc})
+	assert.Nil(t, next(), "a stream that ends because the page closed is not an error")
+	select {
+	case <-closed:
+	case <-time.After(2 * time.Second):
+		t.Fatal("closing the page must close its stream")
+	}
+}
+
+func TestMembersPage_ReportsLostPresenceStream(t *testing.T) {
+	m, _, watch := openMembers(t, http.NotFound)
+
+	m, _ = update(t, m, watch())
+
+	assert.Contains(t, m.profileStatus, "live presence stopped: server returned 404")
 }
