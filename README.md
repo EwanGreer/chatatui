@@ -1,3 +1,75 @@
 # Chatatui
 
 A terminal TUI based real time chat app.
+
+## Set up the TUI client
+
+You need:
+
+- [Go](https://go.dev/dl/) 1.26 or later
+- The address of a chatatui server. If you do not have one, [start a local server](#start-a-local-server) first.
+
+### 1. Install
+
+```bash
+go install github.com/EwanGreer/chatatui@main
+```
+
+Use `@main`, not `@latest`. The v0.3.0 release is older than this guide and does not read `server_addr`.
+
+If your shell cannot find `chatatui`, add `$(go env GOPATH)/bin` to your `PATH`.
+
+### 2. Set the server address
+
+```bash
+chatatui init
+```
+
+This command creates `~/.chatatui.toml`. Open the file and set `server_addr`. For a local server, keep the default.
+
+```toml
+server_addr = "https://chat.example.com"
+```
+
+- Do not put a `/` at the end of the address.
+- Without `https://`, the client uses HTTP and sends your API key without encryption.
+- Ignore the `[server]` section. Only the server uses it.
+
+### 3. Register
+
+```bash
+chatatui register <name>
+```
+
+Use 3 to 24 letters, digits, hyphens or underscores for the name. The command saves your API key in `~/.chatatui.toml`.
+
+Keep a copy of this file. The server cannot give you the key again, and if you register a second time, the new key replaces the old one.
+
+### 4. Start
+
+```bash
+chatatui
+```
+
+The client opens the first room in the list. Type a message and press `Enter` to send it.
+
+The bar at the bottom shows the keys. The letter keys, such as `n` for a new room and `p` for your profile, work only in the room list. Press `Tab` to go there from the message box.
+
+If the room list shows an error:
+
+- `server returned 401`: the server does not know your API key. Do step 3 again.
+- `connection refused`: no server answers at `server_addr`. Make sure that the address is correct and that the server is on.
+
+## Start a local server
+
+You need Git and Docker.
+
+```bash
+git clone https://github.com/EwanGreer/chatatui
+cd chatatui
+docker compose up -d
+```
+
+The first start takes some minutes. The server is ready when `curl localhost:8080/up` prints a dot. Then go to [step 1](#1-install).
+
+This is a development setup with default passwords and an open debug port. Use it only on a network that you trust.
