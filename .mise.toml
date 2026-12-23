@@ -7,6 +7,7 @@ DEBUG = 0
 "pipx:pgcli" = "latest"
 go = "1.26"
 golangci-lint = "latest"
+gum = "latest"
 
 [tasks.build]
 run = "go build -o ./bin/chatatui ."

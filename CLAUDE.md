@@ -22,6 +22,9 @@ DEBUG=1 mise run dev
 
 # Start the chat server (listens on :8080)
 mise run dev serve
+
+# Cut a release: tag origin/main and push the tag (interactive, needs a terminal)
+mise run release
 ```
 
 CLI subcommands (via `./bin/chatatui`):
