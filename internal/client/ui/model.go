@@ -21,7 +21,6 @@ type focus int
 
 const (
 	focusRooms focus = iota
-	focusMessages
 	focusInput
 	focusCreateRoom
 	focusProfile
@@ -61,6 +60,7 @@ type Model struct {
 	err             error
 	conn            *websocket.Conn
 	connectedTo     string
+	dial            int // the number of the latest dial; Update drops what an older one reports
 	state           connState
 	reconnectDelay  time.Duration
 	typingUsers     map[string]time.Time
@@ -93,12 +93,18 @@ type (
 	roomsMsg     []Room
 	errMsg       error
 	connectedMsg struct {
-		roomID string
-		conn   *websocket.Conn
+		dial int
+		conn *websocket.Conn
+	}
+	// What one connection reports, so that Update can drop news from a room that the user has left.
+	connMsg struct {
+		dial int
+		msg  tea.Msg // nil: the dial failed or the connection is lost
+		err  error
 	}
 	roomCreatedMsg  Room
 	tickMsg         time.Time
-	reconnectMsg    string
+	reconnectMsg    int
 	profileMsg      map[string]string
 	profileSavedMsg map[string]string
 	membersMsg      []map[string]string
@@ -129,7 +135,7 @@ type wireMessage struct {
 }
 
 func (w wireMessage) name() string {
-	return cmp.Or(w.DisplayName, w.Author)
+	return cmp.Or(clean(w.DisplayName), clean(w.Author))
 }
 
 func NewModel(cfg Config) *Model {

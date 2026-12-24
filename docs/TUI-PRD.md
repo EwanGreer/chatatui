@@ -46,7 +46,6 @@ The chatatui TUI is a keyboard-driven terminal chat client built with [Bubble Te
 | No minimum terminal size check | Layout corrupts below 80×24 |
 | No help overlay | Key bindings not discoverable |
 | Input allows send over 300-char limit | Only warns, does not prevent |
-| No smart auto-scroll | Always jumps to bottom, even when user is scrolled up |
 
 ---
 
@@ -70,15 +69,13 @@ The chatatui TUI is a keyboard-driven terminal chat client built with [Bubble Te
 
 ### 4.1 Focus model
 
-There are four focus states, cycling in order:
+The main layout has two focus states:
 
 ```
 focusRooms ←→ focusInput
-                ↑
-           focusMessages (viewport, scroll mode)
 ```
 
-`Tab` / `Shift+Tab` cycle between `focusRooms` and `focusInput`. `[` / `]` and `←` / `→` move between panels. `Esc` from `focusInput` returns to `focusRooms`.
+`Tab` / `Shift+Tab` move between them. `]` / `→` move from `focusRooms` to `focusInput`. `Esc` moves from `focusInput` to `focusRooms`. In a text box, `[`, `]`, `←` and `→` go to the text.
 
 ### 4.2 Keybinding table
 
@@ -107,17 +104,19 @@ focusRooms ←→ focusInput
 | Key | Action |
 |-----|--------|
 | `Enter` | Send message (blocked if empty or over limit) |
-| `[` / `←` / `Esc` | Move focus to rooms |
+| `←` / `→` | Move the cursor in the text |
+| `Esc` | Move focus to rooms |
 | `Tab` | Move focus to rooms |
 | `Ctrl+L` | Clear viewport *(Phase 0 addition)* |
 | `Shift+Enter` | Insert newline *(Phase 2)* |
 
-#### Message viewport (`focusMessages`)
+#### Message viewport
+
+The viewport has no focus state. `PgUp` and `PgDn` work from both focus states of the main layout.
 
 | Key | Action |
 |-----|--------|
 | `PgUp` / `PgDn` | Scroll viewport |
-| `↑` / `↓` | Scroll one line |
 | `e` | Edit selected message *(Phase 2)* |
 | `d` | Delete selected message *(Phase 2)* |
 | `r` | Add reaction to selected message *(Phase 2)* |
@@ -186,7 +185,7 @@ Shown on first boot when no `api_key` is present in `~/.chatatui.toml`.
 │                      │ ┌────────────────────────────────────────────────┐│
 │                      │ │ ▌                                              ││
 │                      │ └────────────────────────────────────────────────┘│
-│ tab/←→ panels  j/k nav  n new  r refresh  enter join/send  ? help  q quit│
+│ tab panels  j/k nav  n new  r refresh  enter join/send  ? help  q quit   │
 ╰──────────────────────────────────────────────────────────────────────────╯
 ```
 
@@ -276,7 +275,7 @@ Triggered by `?`. Rendered as a centered modal over the main layout.
 │                                                │
 │  Navigation                                    │
 │  tab / shift+tab    switch panel focus         │
-│  [ / ]  ←  →        move between panels       │
+│  ]  →               focus message input        │
 │  j / k  ↑  ↓        navigate room list        │
 │                                                │
 │  Rooms                                         │

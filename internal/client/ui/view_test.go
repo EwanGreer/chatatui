@@ -10,8 +10,10 @@ import (
 	"testing"
 	"time"
 
+	"charm.land/lipgloss/v2"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -21,7 +23,7 @@ var updateGolden = flag.Bool("update", false, "rewrite testdata/view_*.golden fr
 func chat(extra ...tea.Msg) []tea.Msg {
 	msgs := []tea.Msg{
 		roomsMsg{{ID: "r1", Name: "General"}, {ID: "r2", Name: "界 room"}},
-		connectedMsg{roomID: "r1"},
+		connectedMsg{dial: 1},
 		incomingMsg{wireMessage: wireMessage{
 			ID: "00", Author: "ewan", Content: "👩‍💻 shipping it", Timestamp: time.Date(2026, 12, 22, 12, 0, 0, 0, time.Local),
 		}},
@@ -40,7 +42,7 @@ func TestView_Golden(t *testing.T) {
 		"error":        {errMsg(errors.New("connection refused"))},
 		"chat":         chat(),
 		"rooms_focus":  chat(tab),
-		"reconnecting": chat(errMsg(errors.New("connection reset"))),
+		"reconnecting": chat(connMsg{dial: 1}),
 		"create_room":  chat(tab, runes("n"), runes("界 room")),
 		"profile": {tab, runes("p"), profileMsg{
 			"name": "ewan", "display_name": "Ewan", "color": "#ff8800", "timezone": "Europe/London",
@@ -74,4 +76,103 @@ func TestView_Golden(t *testing.T) {
 			require.Equal(t, string(want), got)
 		})
 	}
+}
+
+func TestView_AnyWindowSize(t *testing.T) {
+	tab := tea.KeyMsg{Type: tea.KeyTab}
+	for name, open := range map[string][]tea.Msg{
+		"main":     nil,
+		"error":    {errMsg(errors.New("boom"))},
+		"new room": {tab, runes("n")},
+		"profile":  {tab, runes("p")},
+		"members":  {tab, runes("m"), membersMsg{{"name": "ewan"}}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			m := *NewModel(Config{})
+			for _, msg := range append([]tea.Msg{
+				roomsMsg{{ID: "r1", Name: "General"}},
+				incomingMsg{wireMessage: wireMessage{Author: "ewan", Content: "hi"}},
+			}, open...) {
+				m, _ = update(t, m, msg)
+			}
+			// Sampled, because every size takes too long with the race detector.
+			for width := 1; width <= 110; width += 5 {
+				for height := 1; height <= 40; height += 3 {
+					require.NotPanics(t, func() {
+						m, _ = update(t, m, tea.WindowSizeMsg{Width: width, Height: height})
+						m.View()
+					}, "%dx%d", width, height)
+				}
+			}
+		})
+	}
+}
+
+// The parts are tested and not View, because lipgloss.Sprint removes every escape code when stdout is not a terminal.
+func TestView_DropsControlCharactersFromServerText(t *testing.T) {
+	// Write to the clipboard, clear the screen, reset the terminal, and the one-byte CSI.
+	const bad = "a\x1b]52;c;\a\x1b[2J\x1bc\u009bz\n"
+	profile := map[string]string{
+		"name": bad, "display_name": bad, "pronouns": bad, "status_text": bad, "bio": bad, "timezone": bad,
+	}
+	m := *NewModel(Config{})
+	for _, msg := range []tea.Msg{
+		tea.WindowSizeMsg{Width: 100, Height: 40},
+		roomsMsg{{ID: "r1", Name: bad}},
+		connectedMsg{dial: 1},
+		typingMsg(wireMessage{Author: bad}.name()),
+		profileMsg(profile),
+		membersMsg{profile},
+		profileErrMsg{errors.New(bad)},
+	} {
+		m, _ = update(t, m, msg)
+	}
+	m.memberRoom = Room{Name: bad}
+	m.err = errors.New(bad)
+
+	for name, got := range map[string]string{
+		"sidebar":       m.renderSidebar(),
+		"main":          m.renderMain(),
+		"members page":  m.renderMembersPage(),
+		"profile page":  m.renderProfilePage(),
+		"chat message":  m.formatMessage(incomingMsg{wireMessage: wireMessage{DisplayName: bad, Content: bad}}),
+		"error message": m.formatMessage(incomingMsg{wireMessage: wireMessage{Type: "error", Content: bad}}),
+		"raw frame":     m.formatMessage(incomingMsg{raw: bad}),
+	} {
+		for _, attack := range []string{"\x1b]52;", "\x1b[2J", "\x1bc", "\u009b"} {
+			assert.NotContains(t, got, attack, name)
+		}
+		assert.Contains(t, ansi.Strip(got), "a]52;c;[2Jcz", "%s must still show the rest of the text", name)
+	}
+
+	forged := incomingMsg{wireMessage: wireMessage{Author: "mallory", Content: "hi\n12:00 ewan: x"}}
+	assert.NotContains(t, m.formatMessage(forged), "\n", "a message must not fake a second one")
+}
+
+func TestView_ErrorStaysAboveTheRoomList(t *testing.T) {
+	var rooms roomsMsg
+	for i := range 30 {
+		rooms = append(rooms, Room{ID: fmt.Sprint(i), Name: fmt.Sprintf("room%02d", i)})
+	}
+	m := *NewModel(Config{})
+	m, _ = update(t, m, tea.WindowSizeMsg{Width: 80, Height: 24})
+	m, _ = update(t, m, rooms)
+	m, _ = update(t, m, errMsg(errors.New("boom")))
+
+	assert.Regexp(t, `(?s)Error: boom.*> room00.*room01`, ansi.Strip(m.renderSidebar()))
+	assert.Equal(t, 24, lipgloss.Height(m.View()), "a long list must not push the error off the screen")
+
+	m, _ = update(t, m, rooms)
+	assert.NotContains(t, ansi.Strip(m.renderSidebar()), "boom", "a refresh that works clears the error")
+}
+
+func TestView_WrappedErrorMessageKeepsItsColour(t *testing.T) {
+	m := *NewModel(Config{})
+	// So low that only the last line of the message is in view.
+	m, _ = update(t, m, tea.WindowSizeMsg{Width: 80, Height: 14})
+	m, _ = update(t, m, incomingMsg{wireMessage: wireMessage{Type: "error", Content: strings.Repeat("slow down ", 20)}})
+
+	last := strings.Split(m.viewport.View(), "\n")[0]
+	require.Contains(t, ansi.Strip(last), "slow down")
+	assert.Contains(t, last, "38;5;196")
 }

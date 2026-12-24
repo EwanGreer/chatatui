@@ -6,12 +6,14 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
 	"charm.land/lipgloss/v2"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/coder/websocket"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -213,4 +215,102 @@ func TestMembersPage_ReportsLostPresenceStream(t *testing.T) {
 	m, _ = update(t, m, watch())
 
 	assert.Contains(t, m.profileStatus, "live presence stopped: server returned 404")
+}
+
+func TestProfilePage_EnterWaitsForTheProfile(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler())
+	defer srv.Close()
+
+	m := *NewModel(Config{ServerAddr: srv.URL})
+	m.setFocus(focusRooms)
+	m, cmd := update(t, m, runes("p"))
+	m, _ = update(t, m, cmd())
+	require.Contains(t, m.profileStatus, "server returned 404")
+
+	m, _ = update(t, m, runes("he/him"))
+	_, cmd = update(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+
+	assert.Nil(t, cmd, "a save now would erase the fields that did not load")
+}
+
+func TestKeys_BracketsAndArrowsGoToTheTextBox(t *testing.T) {
+	left, right := tea.KeyMsg{Type: tea.KeyLeft}, tea.KeyMsg{Type: tea.KeyRight}
+	for box, value := range map[focus]func(Model) string{
+		focusInput:      func(m Model) string { return m.input.Value() },
+		focusCreateRoom: func(m Model) string { return m.createRoomInput.Value() },
+	} {
+		m := *NewModel(Config{})
+		m.setFocus(box)
+		for _, key := range []tea.Msg{runes("a"), runes("]"), runes("b"), left, runes("["), right, runes("q")} {
+			m, _ = update(t, m, key)
+		}
+		assert.Equal(t, "a][bq", value(m))
+		assert.Equal(t, box, m.focus)
+	}
+
+	for _, key := range []tea.Msg{right, runes("]")} {
+		m := *NewModel(Config{})
+		m.setFocus(focusRooms)
+		m, _ = update(t, m, key)
+		assert.Equal(t, focusInput, m.focus, "from the room list")
+		assert.Empty(t, m.input.Value())
+	}
+}
+
+func TestMessageArea_ScrollsAndFollows(t *testing.T) {
+	m := *NewModel(Config{})
+	m, _ = update(t, m, tea.WindowSizeMsg{Width: 80, Height: 24})
+	for i := range 30 {
+		m, _ = update(t, m, incomingMsg{raw: fmt.Sprintf("msg%02d", i)})
+	}
+	area := func() string { return ansi.Strip(m.viewport.View()) }
+	page := func(k tea.KeyType) {
+		for range 3 {
+			m, _ = update(t, m, tea.KeyMsg{Type: k})
+		}
+	}
+
+	for _, f := range []focus{focusInput, focusRooms, focusCreateRoom} {
+		m.setFocus(f)
+		page(tea.KeyPgUp)
+		assert.Contains(t, area(), "msg00", "pgup with focus %d", f)
+		page(tea.KeyPgDown)
+		assert.Contains(t, area(), "msg29", "pgdown with focus %d", f)
+	}
+
+	m.setFocus(focusInput)
+	page(tea.KeyPgUp)
+	m, _ = update(t, m, incomingMsg{raw: "msg30"})
+	assert.Contains(t, area(), "msg00", "a new message must not move a user who scrolled up")
+
+	m.conn = &websocket.Conn{} // never used, because no command runs
+	m, _ = update(t, m, runes("hi"))
+	m, _ = update(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	assert.Contains(t, area(), "msg30", "a user who sends must see the newest messages")
+
+	// Two, because the blank line under the last message has room for one.
+	for _, raw := range []string{"msg31", "msg32"} {
+		m, _ = update(t, m, incomingMsg{raw: raw})
+	}
+	assert.Contains(t, area(), "msg32", "at the bottom the area must follow")
+}
+
+func TestMessageArea_WrapsAndKeepsItsPlaceOnResize(t *testing.T) {
+	m := *NewModel(Config{})
+	m, _ = update(t, m, tea.WindowSizeMsg{Width: 100, Height: 40})
+	for i := range 40 {
+		m, _ = update(t, m, incomingMsg{raw: fmt.Sprintf("msg%02d", i)})
+	}
+	m, _ = update(t, m, incomingMsg{raw: strings.Repeat("long ", 40) + "end"})
+	area := func() string { return ansi.Strip(m.viewport.View()) }
+	assert.Contains(t, area(), "end", "a long message must wrap")
+
+	m, _ = update(t, m, tea.WindowSizeMsg{Width: 60, Height: 20})
+	assert.Contains(t, area(), "end", "a smaller window must wrap again and stay at the bottom")
+
+	for range 10 {
+		m, _ = update(t, m, tea.KeyMsg{Type: tea.KeyPgUp})
+	}
+	m, _ = update(t, m, tea.WindowSizeMsg{Width: 100, Height: 40})
+	assert.Contains(t, area(), "msg00", "a resize must not move a user who scrolled up")
 }

@@ -34,7 +34,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		sort.Slice(msg, func(i, j int) bool {
 			return msg[i].Name < msg[j].Name
 		})
-		m.rooms = msg
+		m.rooms, m.err = msg, nil
 
 		// Try to keep the same room selected
 		if oldSelectedID != "" {
@@ -48,7 +48,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 		// Only auto-connect on first load (when not connected)
 		if m.connectedTo == "" && len(m.rooms) > 0 {
-			return m, m.connectToRoom(m.rooms[0].ID)
+			cmd := m.connectToRoom(m.rooms[0].ID)
+			return m, cmd
 		}
 		return m, nil
 
@@ -65,33 +66,59 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.setFocus(focusRooms)
 		m.createRoomInput.Reset()
-		return m, m.connectToRoom(msg.ID)
+		cmd := m.connectToRoom(msg.ID)
+		return m, cmd
 
 	case connectedMsg:
+		if msg.dial != m.dial {
+			return m, func() tea.Msg { _ = msg.conn.CloseNow(); return nil }
+		}
 		m.conn = msg.conn
-		m.connectedTo = msg.roomID
 		m.state = connStateConnected
 		m.reconnectDelay = time.Second
 		m.err = nil
 		m.messages = []incomingMsg{}
 		m.updateViewportContent()
-		return m, m.listenForMessages()
+		return m, listen(msg.dial, msg.conn)
+
+	case connMsg:
+		if msg.dial != m.dial {
+			return m, nil
+		}
+		if msg.msg == nil {
+			delay := m.reconnectDelay
+			m.reconnectDelay = min(delay*2, 30*time.Second)
+			m.conn, m.state = nil, connStateConnecting
+			if msg.err != nil {
+				m.err = msg.err
+			}
+			return m, tea.Tick(delay, func(time.Time) tea.Msg { return reconnectMsg(msg.dial) })
+		}
+		next, cmd := m.Update(msg.msg)
+		return next, tea.Batch(cmd, listen(msg.dial, m.conn))
 
 	case incomingMsg:
 		delete(m.typingUsers, msg.name())
+		atBottom := m.viewport.AtBottom()
 		m.addMessage(msg)
 		m.updateViewportContent()
-		m.viewport.GotoBottom()
-		return m, m.listenForMessages()
+		if atBottom {
+			m.viewport.GotoBottom()
+		}
+		return m, nil
 
 	case typingMsg:
 		if author := string(msg); author != "" {
 			m.typingUsers[author] = time.Now()
 		}
-		return m, m.listenForMessages()
+		return m, nil
 
 	case reconnectMsg:
-		return m, m.connectToRoom(string(msg))
+		if int(msg) != m.dial {
+			return m, nil
+		}
+		cmd := m.connectToRoom(m.connectedTo)
+		return m, cmd
 
 	case profileMsg:
 		m.setProfile(msg)
@@ -105,7 +132,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.profileStatus = styleSuccess.Render("Saved")
 		// The server reads the display name and color when a connection opens, so rejoin to send with the new ones.
 		if m.connectedTo != "" {
-			return m, m.connectToRoom(m.connectedTo)
+			cmd := m.connectToRoom(m.connectedTo)
+			return m, cmd
 		}
 		return m, nil
 
@@ -119,19 +147,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, msg.next
 
 	case profileErrMsg:
-		m.profileStatus = styleError.Render(msg.err.Error())
+		m.profileStatus = styleError.Render(clean(msg.err.Error()))
 		return m, nil
 
 	case errMsg:
-		if m.connectedTo != "" {
-			delay := m.reconnectDelay
-			m.reconnectDelay = min(delay*2, 30*time.Second)
-			m.state = connStateConnecting
-			m.err = nil
-			return m, tea.Tick(delay, func(t time.Time) tea.Msg {
-				return reconnectMsg(m.connectedTo)
-			})
-		}
 		m.err = msg
 		return m, nil
 
@@ -190,26 +209,19 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.createRoomInput.Reset()
 				return m, nil
 			}
-			if m.focus == focusInput || m.focus == focusMessages {
+			if m.focus == focusInput {
 				m.setFocus(focusRooms)
 				return m, nil
 			}
-		case "left", "[":
-			if m.focus == focusCreateRoom {
-				return m, nil
-			}
-			if m.focus == focusInput || m.focus == focusMessages {
-				m.setFocus(focusRooms)
-			}
-			return m, nil
 		case "right", "]":
-			if m.focus == focusCreateRoom {
-				return m, nil
-			}
 			if m.focus == focusRooms {
 				m.setFocus(focusInput)
+				return m, nil
 			}
-			return m, nil
+		case "pgup", "pgdown":
+			var cmd tea.Cmd
+			m.viewport, cmd = m.viewport.Update(msg)
+			return m, cmd
 		case "enter":
 			if m.focus == focusCreateRoom && m.createRoomInput.Value() != "" {
 				roomName := m.createRoomInput.Value()
@@ -218,11 +230,13 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if m.focus == focusRooms && len(m.rooms) > 0 {
 				roomID := m.rooms[m.roomIndex].ID
 				m.setFocus(focusInput)
-				return m, m.connectToRoom(roomID)
+				cmd := m.connectToRoom(roomID)
+				return m, cmd
 			}
 			if m.focus == focusInput && m.input.Value() != "" && m.conn != nil {
 				text := m.input.Value()
 				m.input.Reset()
+				m.viewport.GotoBottom()
 				return m, sendMessageCmd(m.conn, text)
 			}
 		case "up", "k":
@@ -256,16 +270,21 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		innerWidth := m.width - layoutOuterChrome
 		innerHeight := m.height - layoutOuterChrome - layoutHelpBarHeight
 
-		mainWidth := innerWidth - layoutSidebarWidth - layoutSidebarDivider
-		viewportHeight := innerHeight - layoutHeaderHeight - layoutInputHeight - layoutTypingLine - layoutViewportBorder
+		mainWidth := max(innerWidth-layoutSidebarWidth-layoutSidebarDivider, layoutInputPadding+1)
+		viewportHeight := max(innerHeight-layoutHeaderHeight-layoutInputHeight-layoutTypingLine-layoutViewportBorder, 1)
 
+		// Read before the resize: after it, a smaller area no longer counts as at the bottom.
+		atBottom := m.viewport.AtBottom()
 		if !m.ready {
 			m.viewport = viewport.New(mainWidth, viewportHeight)
-			m.viewport.SetContent("")
 			m.ready = true
 		} else {
 			m.viewport.Width = mainWidth
 			m.viewport.Height = viewportHeight
+		}
+		m.updateViewportContent()
+		if atBottom {
+			m.viewport.GotoBottom()
 		}
 
 		m.input.Width = mainWidth - layoutInputPadding
@@ -280,12 +299,6 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if m.focus == focusCreateRoom {
 		var cmd tea.Cmd
 		m.createRoomInput, cmd = m.createRoomInput.Update(msg)
-		cmds = append(cmds, cmd)
-	}
-
-	if m.focus == focusMessages {
-		var cmd tea.Cmd
-		m.viewport, cmd = m.viewport.Update(msg)
 		cmds = append(cmds, cmd)
 	}
 
@@ -372,6 +385,9 @@ func (m Model) updateProfile(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.moveProfileFocus(-1)
 		return m, nil
 	case "enter":
+		if m.profile == nil { // not loaded: empty fields would erase the saved profile
+			return m, nil
+		}
 		values := make(map[string]string, len(profileFields))
 		for i, f := range profileFields {
 			values[f.key] = m.profileInputs[i].Value()

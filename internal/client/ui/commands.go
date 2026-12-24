@@ -207,52 +207,60 @@ func (m Model) tickCmd() tea.Cmd {
 	})
 }
 
+// It changes m, so keep the command in a variable: "return m, m.connectToRoom(id)" can copy m before the change.
 func (m *Model) connectToRoom(roomID string) tea.Cmd {
+	old := m.conn
+	// The header names the new room from now on, also when the server does not answer.
+	if roomID != m.connectedTo {
+		m.messages, m.err = []incomingMsg{}, nil
+		clear(m.typingUsers)
+		m.updateViewportContent()
+	}
+	m.conn, m.connectedTo, m.state = nil, roomID, connStateConnecting
+	m.dial++
+	dial := m.dial
 	return func() tea.Msg {
-		if m.conn != nil {
-			_ = m.conn.Close(websocket.StatusNormalClosure, "switching rooms")
+		if old != nil {
+			_ = old.Close(websocket.StatusNormalClosure, "switching rooms")
 		}
 
 		url := m.config.wsURL("/ws/" + roomID)
 
 		ctx := context.Background()
-		conn, _, err := websocket.Dial(ctx, url, &websocket.DialOptions{
+		conn, resp, err := websocket.Dial(ctx, url, &websocket.DialOptions{
 			HTTPHeader: http.Header{
 				"Authorization": []string{m.config.APIKey},
 			},
 		})
 		if err != nil {
-			return errMsg(err)
+			// A network failure is not shown from here, because the room refresh reports it within 5 seconds.
+			failed := connMsg{dial: dial}
+			if resp != nil {
+				failed.err = fmt.Errorf("server returned %d", resp.StatusCode)
+			}
+			return failed
 		}
 
-		return connectedMsg{roomID: roomID, conn: conn}
+		return connectedMsg{dial: dial, conn: conn}
 	}
 }
 
-func (m *Model) listenForMessages() tea.Cmd {
+func listen(dial int, conn *websocket.Conn) tea.Cmd {
 	return func() tea.Msg {
-		if m.conn == nil {
-			return nil
-		}
-
-		_, data, err := m.conn.Read(context.Background())
+		_, data, err := conn.Read(context.Background())
 		if err != nil {
-			// Ignore normal close errors (happens when switching rooms)
-			if websocket.CloseStatus(err) == websocket.StatusNormalClosure {
-				return nil
-			}
-			return errMsg(err)
+			return connMsg{dial: dial}
 		}
 
 		var wire wireMessage
 		if err := json.Unmarshal(data, &wire); err == nil {
 			if wire.Type == hub.MessageTypeTyping.String() {
-				return typingMsg(wire.name())
+				return connMsg{dial: dial, msg: typingMsg(wire.name())}
 			}
-			return incomingMsg{wireMessage: wire}
+			return connMsg{dial: dial, msg: incomingMsg{wireMessage: wire}}
 		}
 
-		return incomingMsg{raw: string(data)}
+		return connMsg{dial: dial, msg: incomingMsg{raw: string(data)}}
 	}
 }
 

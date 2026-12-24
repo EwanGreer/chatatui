@@ -2,7 +2,9 @@ package api
 
 import (
 	"bufio"
+	"bytes"
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -10,6 +12,7 @@ import (
 	"time"
 
 	"github.com/EwanGreer/chatatui/internal/config"
+	"github.com/EwanGreer/chatatui/internal/limits"
 	mwmocks "github.com/EwanGreer/chatatui/internal/middleware/_mocks"
 	"github.com/EwanGreer/chatatui/internal/repository"
 	mocks "github.com/EwanGreer/chatatui/internal/server/api/_mocks"
@@ -112,4 +115,51 @@ func TestRooms_PresenceStreamsChangesUntilShutdown(t *testing.T) {
 		assert.Empty(t, lines.Text())
 	}
 	assert.NoError(t, lines.Err(), "the server must end the stream itself, or its shutdown waits for this client")
+}
+
+func serveCreateRoom(t *testing.T, rooms RoomStore, name string) *httptest.ResponseRecorder {
+	t.Helper()
+	users := mwmocks.NewMockUserLookup(t)
+	users.EXPECT().GetByAPIKey("key").Return(profileUser, nil)
+	router := NewHandler(hub.NewHub(), users, nil, rooms, nil, nil, config.ServerConfig{}, nil).Routes()
+
+	// json.Marshal escapes control characters; a raw one in the body would be invalid JSON.
+	body, err := json.Marshal(createRoomRequest{Name: name})
+	require.NoError(t, err)
+	req := httptest.NewRequest(http.MethodPost, "/rooms", bytes.NewReader(body))
+	req.Header.Set("Authorization", "key")
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	return w
+}
+
+func TestRooms_CreateValidatesName(t *testing.T) {
+	tests := []struct {
+		name   string
+		status int
+		code   string
+	}{
+		{"", http.StatusBadRequest, "NAME_REQUIRED"},
+		{"   ", http.StatusBadRequest, "NAME_REQUIRED"},
+		{"x\x1bc", http.StatusBadRequest, "INVALID_CHARACTERS"},
+		{strings.Repeat("é", limits.MaxRoomNameLength+1), http.StatusBadRequest, "NAME_TOO_LONG"},
+		// Thirty bytes, so a byte count would refuse it.
+		{strings.Repeat("é", limits.MaxRoomNameLength), http.StatusCreated, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rooms := mocks.NewMockRoomStore(t)
+			// Only an accepted name gets an expectation, so a refused name that reaches Create fails the test.
+			if tt.status == http.StatusCreated {
+				rooms.EXPECT().Create(&repository.Room{Name: tt.name}).Return(nil)
+			}
+
+			w := serveCreateRoom(t, rooms, tt.name)
+
+			assert.Equal(t, tt.status, w.Code)
+			if tt.code != "" {
+				assert.Equal(t, tt.code, parseErrorResponse(t, w.Body.Bytes()).Code)
+			}
+		})
+	}
 }

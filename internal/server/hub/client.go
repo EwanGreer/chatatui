@@ -1,11 +1,14 @@
 package hub
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"log/slog"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/EwanGreer/chatatui/internal/limits"
 	"github.com/coder/websocket"
@@ -64,7 +67,7 @@ func (c *Client) readPump(ctx context.Context, room *Room, persister MessagePers
 			continue
 		}
 
-		if len(data) > limits.MaxMessageLength {
+		if utf8.RuneCount(data) > limits.MaxMessageLength {
 			c.sendError(fmt.Sprintf("message too long (max %d characters)", limits.MaxMessageLength))
 			continue
 		}
@@ -83,6 +86,12 @@ func (c *Client) readPump(ctx context.Context, room *Room, persister MessagePers
 				continue
 			}
 			room.Broadcast(typingBytes, c)
+			continue
+		}
+
+		// Other users see this text in their terminals, where a control character can start a command.
+		if len(bytes.TrimSpace(data)) == 0 || bytes.ContainsFunc(data, unicode.IsControl) {
+			c.sendError("message is empty or has control characters")
 			continue
 		}
 
@@ -118,11 +127,7 @@ func (c *Client) readPump(ctx context.Context, room *Room, persister MessagePers
 func (c *Client) writePump(ctx context.Context) {
 	for {
 		select {
-		case msg, ok := <-c.send:
-			if !ok {
-				_ = c.conn.Close(websocket.StatusNormalClosure, "")
-				return
-			}
+		case msg := <-c.send:
 			if err := c.conn.Write(ctx, websocket.MessageText, msg); err != nil {
 				return
 			}

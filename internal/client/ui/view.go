@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 
 	"charm.land/lipgloss/v2"
 	"github.com/EwanGreer/chatatui/internal/limits"
@@ -67,7 +68,7 @@ func (m Model) renderSidebar() string {
 
 	var roomList string
 	for i, room := range m.rooms {
-		name := room.Name
+		name := clean(room.Name)
 		if i == m.roomIndex {
 			name = "> " + name
 		} else {
@@ -77,7 +78,9 @@ func (m Model) renderSidebar() string {
 	}
 
 	if m.err != nil {
-		roomList = styleError.Render("Error: " + m.err.Error())
+		// A long list under the error would push the top of the screen, and the error with it, out of view.
+		style = style.MaxHeight(innerHeight)
+		roomList = styleError.Render("Error: "+clean(m.err.Error())) + "\n\n" + roomList
 	} else if len(m.rooms) == 0 {
 		roomList = styleMuted.Render("(no rooms)")
 	}
@@ -100,7 +103,7 @@ func (m Model) renderMain() string {
 	if m.connectedTo != "" {
 		for _, room := range m.rooms {
 			if room.ID == m.connectedTo {
-				title = room.Name
+				title = clean(room.Name)
 				break
 			}
 		}
@@ -120,9 +123,6 @@ func (m Model) renderMain() string {
 	viewportStyle := lipgloss.NewStyle().
 		BorderStyle(lipgloss.RoundedBorder()).
 		BorderForeground(colorMuted)
-	if m.focus == focusMessages {
-		viewportStyle = viewportStyle.BorderForeground(colorFocus)
-	}
 
 	inputStyle := lipgloss.NewStyle().
 		Padding(0, 1)
@@ -143,7 +143,7 @@ func (m Model) renderMain() string {
 func (m *Model) updateViewportContent() {
 	var content strings.Builder
 	for _, msg := range m.messages {
-		content.WriteString(m.formatMessage(msg))
+		content.WriteString(lipgloss.Wrap(m.formatMessage(msg), m.viewport.Width, ""))
 		content.WriteString("\n")
 	}
 	m.viewport.SetContent(content.String())
@@ -195,7 +195,7 @@ func (m Model) profileSummary(p map[string]string, key string) string {
 	if p == nil {
 		return styleMuted.Render("Loading...")
 	}
-	parts := []string{"@" + p["name"]}
+	parts := []string{"@" + clean(p["name"])}
 	if joined, err := time.Parse(time.RFC3339, p["created_at"]); err == nil {
 		parts = append(parts, "joined "+joined.In(m.location).Format("2 Jan 2006"))
 	}
@@ -227,7 +227,7 @@ func (m Model) renderMembersPage() string {
 		} else {
 			prefix += styleMuted.Render("○") + " "
 		}
-		name := ansi.Truncate(cmp.Or(p["display_name"], p["name"]), layoutSidebarWidth-lipgloss.Width(prefix), "…")
+		name := ansi.Truncate(cmp.Or(clean(p["display_name"]), clean(p["name"])), layoutSidebarWidth-lipgloss.Width(prefix), "…")
 		list = append(list, prefix+lipgloss.NewStyle().Foreground(lipgloss.Color(p["color"])).Render(name))
 	}
 
@@ -238,7 +238,7 @@ func (m Model) renderMembersPage() string {
 		for _, f := range profileFields {
 			detail = append(detail, lipgloss.JoinHorizontal(lipgloss.Top,
 				styleMuted.Width(layoutProfileLabelWidth).Render(f.label),
-				lipgloss.NewStyle().Width(layoutProfileInputWidth).Render(p[f.key]),
+				lipgloss.NewStyle().Width(layoutProfileInputWidth).Render(clean(p[f.key])),
 			))
 		}
 	}
@@ -249,7 +249,7 @@ func (m Model) renderMembersPage() string {
 		lipgloss.NewStyle().Width(layoutProfileLabelWidth+layoutProfileInputWidth).Render(strings.Join(detail, "\n")),
 	)
 	page := stylePage.Render(lipgloss.JoinVertical(lipgloss.Left,
-		styleModalTitle.Render("Members of "+m.memberRoom.Name), "", body, "",
+		styleModalTitle.Render("Members of "+clean(m.memberRoom.Name)), "", body, "",
 		m.profileStatus, styleModalHelp.Render("↑/↓ to choose, Esc to go back"),
 	))
 	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, page)
@@ -310,7 +310,8 @@ func (m Model) renderStatusLine() string {
 func (m Model) renderHelp() string {
 	// TODO: code smell
 	keys := []struct{ key, desc string }{
-		{"tab/←/→", "switch panel"},
+		{"tab", "switch panel"},
+		{"pgup/pgdn", "scroll"},
 		{"j/k", "navigate"},
 		{"n", "new room"},
 		{"p", "profile"},
@@ -338,21 +339,31 @@ func (m Model) renderHelp() string {
 	return "  " + result.String()
 }
 
+// Server text can hold control characters, which command the terminal or fake a second message.
+func clean(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, s)
+}
+
 func (m Model) sidebarWidth() int {
 	return layoutSidebarWidth
 }
 
 func (m Model) formatMessage(msg incomingMsg) string {
 	if msg.raw != "" {
-		return msg.raw
+		return clean(msg.raw)
 	}
 
 	ts := msg.Timestamp.In(m.location).Format("15:04")
 
 	if msg.Type == hub.MessageTypeError.String() {
-		return styleError.Italic(true).Render(fmt.Sprintf("%s ! %s", ts, msg.Content))
+		return styleError.Italic(true).Render(fmt.Sprintf("%s ! %s", ts, clean(msg.Content)))
 	}
 
 	name := lipgloss.NewStyle().Foreground(lipgloss.Color(msg.Color)).Render(msg.name())
-	return fmt.Sprintf("%s %s: %s", ts, name, msg.Content)
+	return fmt.Sprintf("%s %s: %s", ts, name, clean(msg.Content))
 }

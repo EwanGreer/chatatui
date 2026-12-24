@@ -41,6 +41,7 @@ func TestRoutes_ErrorsAreJSON(t *testing.T) {
 		code               string
 	}{
 		{http.MethodPost, "/register", `{}`, http.StatusBadRequest, "NAME_REQUIRED"},
+		{http.MethodPost, "/register", `{"name":"` + strings.Repeat("a", 16<<10) + `"}`, http.StatusBadRequest, "INVALID_BODY"},
 		{http.MethodGet, "/nope", "", http.StatusNotFound, "NOT_FOUND"},
 		{http.MethodDelete, "/rooms", "", http.StatusMethodNotAllowed, "METHOD_NOT_ALLOWED"},
 	}

@@ -73,3 +73,24 @@ docker compose up -d
 The first start takes some minutes. The server is ready when `curl localhost:8080/up` prints a dot. Then go to [step 1](#1-install).
 
 This is a development setup with default passwords and an open debug port. Use it only on a network that you trust.
+
+## Upgrade a server from v0.3.0
+
+User names are now unique, and `ewan` and `Ewan` are the same name. If the database has two such users, the server stops at the start with this error:
+
+```
+could not create unique index "idx_users_name_lower"
+```
+
+Make a backup of the database. Then run this SQL and start the server again:
+
+```sql
+UPDATE users SET name = name || '-' || right(id::text, 6)
+WHERE id IN (
+  SELECT id FROM (
+    SELECT id, row_number() OVER (PARTITION BY lower(name) ORDER BY id) AS n FROM users
+  ) t WHERE n > 1
+);
+```
+
+The first user keeps the name. Each later user gets a hyphen and six characters at the end, for example `Ewan-2b0f39`. The API keys do not change, so all users can still connect.

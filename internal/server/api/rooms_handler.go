@@ -4,7 +4,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/EwanGreer/chatatui/internal/limits"
 	"github.com/EwanGreer/chatatui/internal/repository"
@@ -54,13 +57,19 @@ func (h *RoomsHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if req.Name == "" {
+	if strings.TrimSpace(req.Name) == "" {
 		writeError(w, http.StatusBadRequest, "NAME_REQUIRED", "room name is required")
 		return
 	}
 
-	if len(req.Name) > limits.MaxRoomNameLength {
+	if utf8.RuneCountInString(req.Name) > limits.MaxRoomNameLength {
 		writeError(w, http.StatusBadRequest, "NAME_TOO_LONG", fmt.Sprintf("room name must be %d characters or fewer", limits.MaxRoomNameLength))
+		return
+	}
+
+	// Other users see room names in their room list, where a control character can start a command.
+	if strings.ContainsFunc(req.Name, unicode.IsControl) {
+		writeError(w, http.StatusBadRequest, "INVALID_CHARACTERS", "room name must not contain control characters")
 		return
 	}
 

@@ -68,3 +68,13 @@ func TestRoom_BroadcastDoesNotBlockOnFullClient(t *testing.T) {
 	require.Len(t, other.send, 1)
 	assert.Equal(t, []byte("new"), <-other.send)
 }
+
+// A broadcast copies the client list before a client leaves, so it can still send to a removed client.
+func TestRoom_SendAfterRemoveDoesNotPanic(t *testing.T) {
+	room := NewRoom()
+	c := NewClient(nil, uuid.New(), room.ID, "u")
+	room.Add(c)
+	room.Remove(c)
+
+	assert.NotPanics(t, func() { c.SendRaw([]byte("late")) })
+}

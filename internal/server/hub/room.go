@@ -53,8 +53,8 @@ func (r *Room) Remove(c *Client) int {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
+	// c.send stays open: a broadcast that copied the client list before this can still send to c.
 	delete(r.clients, c)
-	close(c.send)
 
 	return len(r.clients)
 }

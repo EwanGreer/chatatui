@@ -28,8 +28,8 @@ sequenceDiagram
     SRV->>DB: GetMessageHistory(roomID, limit, 0)
     DB-->>SRV: []Message (newest N)
     SRV-->>WS: SendRaw(wireMessage) × N  [history replay, oldest first]
-    WS-->>TUI: connectedMsg{roomID, conn}
-    TUI->>TUI: listenForMessages() loop starts
+    WS-->>TUI: connectedMsg{dial, conn}
+    TUI->>TUI: listen() loop starts
 
     %% Receive messages (ongoing loop)
     loop Every incoming WebSocket frame
@@ -39,7 +39,7 @@ sequenceDiagram
         else type == "chat"
             TUI->>TUI: incomingMsg → append to messages[], re-render viewport
         end
-        TUI->>TUI: listenForMessages() (re-arm)
+        TUI->>TUI: listen() (re-arm)
     end
 
     %% Send a message
@@ -64,7 +64,7 @@ sequenceDiagram
     WS-->>TUI: typingMsg(author) → show "X is typing…"
 
     %% Reconnect on error
-    Note over TUI: errMsg received (conn drop)
+    Note over TUI: connMsg without a msg (conn drop or failed dial)
     TUI->>TUI: state = connStateConnecting, exponential backoff
     TUI->>WS: connectToRoom(roomID) after delay
 ```

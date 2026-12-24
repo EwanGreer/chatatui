@@ -39,6 +39,8 @@ func NewHandler(h *hub.Hub, users middleware.UserLookup, userService UserService
 	r.Use(chimw.Logger)
 	r.Use(chimw.Recoverer)
 	r.Use(chimw.Heartbeat("/up"))
+	// /register needs no API key, so without a limit anyone can make the JSON decoder hold a body of any size in memory.
+	r.Use(chimw.RequestSize(16 << 10))
 
 	newLimiter := func() hub.MessageLimiter {
 		return ratelimit.NewFixedWindow(cfg.MessageRateLimit, time.Duration(cfg.MessageRateWindowSecs)*time.Second)
