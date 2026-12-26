@@ -41,9 +41,13 @@ server_addr = "https://chat.example.com"
 chatatui register <name>
 ```
 
-Use 3 to 24 letters, digits, hyphens or underscores for the name. The command saves your API key in `~/.chatatui.toml`.
+Use 3 to 24 letters, digits, hyphens or underscores for the name. The command saves your API key in the file `~/.chatatui-keys/<server>/<name>`. The key is not in `~/.chatatui.toml`, so you can use the same config file on all your devices.
 
-Keep a copy of this file. The server cannot give you the key again, and if you register a second time, the new key replaces the old one.
+- Keep a copy of the key file. The server cannot give you the key again.
+- Do not publish the key file. A person who has the key can chat as you.
+- To use the same name on a second device, copy the file to the same path on that device.
+
+If your `~/.chatatui.toml` is from an older version and contains an `api_key`, it still works. To move the key, put it in the file `~/.chatatui-keys/<server>/<name>` and delete the `api_key` line. In `<server>`, leave out `http://` or `https://`, and write `_` for each `:` and `/`, for example `localhost_8080`.
 
 ### 4. Start
 
@@ -52,6 +56,13 @@ chatatui
 ```
 
 The client opens the first room in the list. Type a message and press `Enter` to send it.
+
+If this device has more than one user for the server, select one with `--user`. To chat between two users on one device, register both, then start one client in each terminal:
+
+```bash
+chatatui --user alice
+chatatui --user bob
+```
 
 The bar at the bottom shows the keys. The letter keys, such as `n` for a new room and `p` for your profile, work only in the room list. Press `Tab` to go there from the message box.
 

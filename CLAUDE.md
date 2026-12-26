@@ -14,24 +14,43 @@ Chatatui is a terminal-based real-time chat application built in Go. It consists
 # Build the binary to ./bin/chatatui
 mise run build
 
+# Register a development user (the key goes to ~/.chatatui-keys/localhost_8080/, not into the repo)
+mise run dev register <name>
+
 # Run the TUI client (uses dev-config.toml)
 mise run dev
 
+# Run it as one of several registered users; use one terminal for each user to chat between them
+mise run dev --user <name>
+
 # Run the TUI client with debug logging (creates debug.log)
 DEBUG=1 mise run dev
-
-# Start the chat server (listens on :8080)
-mise run dev serve
 
 # Cut a release: tag origin/main and push the tag (interactive, needs a terminal)
 mise run release
 ```
 
 CLI subcommands (via `./bin/chatatui`):
-- Root command runs the TUI client
+- Root command runs the TUI client; `--user <name>` selects the user if the device has more than one for the server
 - `init` creates `~/.chatatui.toml`
-- `register <name>` registers a user and saves the API key to the config file
+- `register <name>` registers a user and saves the API key to `~/.chatatui-keys/<server>/<name>`
 - `serve` starts the server
+
+## Dev servers
+
+Always run a dev server in Docker, including a throwaway one for a test, so that `docker ps` finds every server:
+
+```bash
+# Start the server, the database and Redis (listens on :8080)
+docker compose up -d
+
+# Tear them down (keeps the dev database, but -v deletes it)
+docker compose down
+```
+
+Always tear a server down after use. The work is done only when `docker ps` no longer shows the servers that you started.
+
+Start a throwaway container with `docker run --rm` and end it with `docker stop`. This also deletes its unnamed volume, which `docker rm` leaves behind.
 
 ## Architecture
 
@@ -71,7 +90,7 @@ CLI subcommands (via `./bin/chatatui`):
 Bubble Tea model (`model.go`), commands (`commands.go`), update (`update.go`), view (`view.go`), styles (`styles.go`)
 
 ### CLI (`cmd/`)
-Cobra commands: `root.go` (TUI client), `init.go`, `register.go`, `serve.go`
+Cobra commands: `root.go` (TUI client), `init.go`, `register.go`, `serve.go`. `keys.go` saves and loads API keys.
 
 ## Key Dependencies
 
@@ -88,5 +107,6 @@ Cobra commands: `root.go` (TUI client), `init.go`, `register.go`, `serve.go`
 
 Config file: `$HOME/.chatatui.toml` (TOML format, loaded via Viper).
 
-- Client settings at the top level: `server_addr`, `api_key`
+- Client settings at the top level: `server_addr`
+- API keys are not in the config file, because people share it between devices. The client uses the first of: the key file of `--user`, `api_key` (from `CHATATUI_API_KEY` or an old config file), the only key file for the server
 - Server settings under `[server]`: `addr`, `database_dsn`, `redis_url`, `message_history_limit`, `room_list_limit`, `rate_limit_requests`, `rate_limit_window_secs`, `message_rate_limit`, `message_rate_window_secs` (WebSocket messages per connection), `default_channel` (room created on `serve` if missing; default `General`)

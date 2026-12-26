@@ -12,7 +12,6 @@ const defaultConfig = `# chatatui configuration
 
 # Client settings
 server_addr = "localhost:8080"
-api_key     = ""
 
 # Server settings
 [server]

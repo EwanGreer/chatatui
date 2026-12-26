@@ -14,7 +14,7 @@ import (
 
 var registerCmd = &cobra.Command{
 	Use:   "register <name>",
-	Short: "Register a new user and save the API key to the config file",
+	Short: "Register a new user and save the API key on this device",
 	Args:  cobra.ExactArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
 		name := args[0]
@@ -55,13 +55,17 @@ var registerCmd = &cobra.Command{
 			os.Exit(1)
 		}
 
-		if err := saveAPIKey(result.APIKey); err != nil {
-			fmt.Fprintf(os.Stderr, "error: failed to save api_key to config: %v\n", err)
+		path, err := saveAPIKey(host, name, result.APIKey)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "error: failed to save api_key: %v\n", err)
 			fmt.Fprintf(os.Stderr, "your api_key: %s\n", result.APIKey)
 			os.Exit(1)
 		}
 
-		fmt.Printf("registered as %q — api_key saved to config\n", name)
+		fmt.Printf("registered as %q — api_key saved to %s\n", name, path)
+		if viper.GetString("api_key") != "" {
+			fmt.Printf("note: the 'api_key' in %s is still the default — remove it, or start with: chatatui --user %s\n", viper.ConfigFileUsed(), name)
+		}
 	},
 }
 
@@ -70,33 +74,6 @@ func registerURL(host string) string {
 		host = "http://" + host
 	}
 	return host + "/register"
-}
-
-func saveAPIKey(apiKey string) error {
-	path := viper.ConfigFileUsed()
-	if path == "" {
-		return fmt.Errorf("config file not found")
-	}
-
-	content, err := os.ReadFile(path)
-	if err != nil {
-		return err
-	}
-
-	lines := strings.Split(string(content), "\n")
-	replaced := false
-	for i, line := range lines {
-		if strings.HasPrefix(strings.TrimSpace(line), "api_key") {
-			lines[i] = fmt.Sprintf("api_key = %q", apiKey)
-			replaced = true
-			break
-		}
-	}
-	if !replaced {
-		return fmt.Errorf("api_key field not found in %s", path)
-	}
-
-	return os.WriteFile(path, []byte(strings.Join(lines, "\n")), 0o600)
 }
 
 func init() {

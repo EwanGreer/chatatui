@@ -2,7 +2,6 @@
 
 # Client settings
 server_addr = "localhost:8080"
-api_key = "3c7e4a64d13f1657a3927d1882f9c4156534625a897b7d1213186f735701c5dc"
 
 # Server settings
 [server]

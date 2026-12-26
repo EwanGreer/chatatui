@@ -83,9 +83,9 @@ Phase 0 is the immediate priority. Everything here should be completed before mo
 
 | Req | Description |
 |-----|-------------|
-| R-01 | On first boot with no API key in config, show a registration screen |
+| R-01 | On first boot with no API key for the server, show a registration screen |
 | R-02 | Registration screen collects a username and calls `POST /register` |
-| R-03 | Returned API key is persisted to `~/.chatatui.toml` automatically |
+| R-03 | Returned API key is persisted to `~/.chatatui-keys/<server>/<name>` automatically |
 | R-04 | On subsequent boots, skip registration and proceed to room list |
 | R-05 | If registration fails (duplicate name, server down), show actionable error in TUI |
 | R-06 | Provide a `chatatui init` CLI command as an alternative setup path |

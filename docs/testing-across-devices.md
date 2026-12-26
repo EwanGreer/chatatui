@@ -4,7 +4,7 @@
 
 - [ngrok](https://ngrok.com/download) installed on the host machine
 - The `chatatui` binary built on each client machine (`mise run build`)
-- A running PostgreSQL instance accessible to the server
+- Docker on the host machine
 
 ## Setup
 
@@ -13,10 +13,10 @@
 On the host machine:
 
 ```bash
-mise run dev serve
+docker compose up -d
 ```
 
-The server listens on `:8080` by default.
+The server listens on `:8080`. After the test, tear it down with `docker compose down`.
 
 ### 2. Expose the server with ngrok
 
@@ -26,41 +26,38 @@ ngrok http 8080
 
 Note the HTTPS URL from the output, e.g. `https://abc123.ngrok-free.app`.
 
-### 3. Register a user for each participant
+### 3. Configure each client
 
-Each person needs their own API key. Run this once per user (substituting their name):
+On each machine, create `~/.chatatui.toml`:
 
 ```bash
-curl -s -X POST https://abc123.ngrok-free.app/register \
-  -H "Content-Type: application/json" \
-  -d '{"name": "alice"}' | jq .
+./bin/chatatui init
 ```
 
-Save the returned `api_key`.
-
-### 4. Configure each client
-
-On each machine, create or edit `~/.chatatui.toml`:
+Then set the server address in the file. All machines can use the same file:
 
 ```toml
 server_addr = "https://abc123.ngrok-free.app"
-api_key     = "<key from step 3>"
 ```
+
+### 4. Register a user on each machine
+
+```bash
+./bin/chatatui register alice
+```
+
+The command saves the API key on that machine, in `~/.chatatui-keys/abc123.ngrok-free.app/alice`.
 
 ### 5. Run the client
 
 ```bash
-mise run dev
+./bin/chatatui
 ```
 
-Or run the binary directly if `mise` is not available on the remote machine:
-
-```bash
-./chatatui
-```
+To run two users on one machine, register both. Then start one client in each terminal, with `--user alice` and `--user bob`.
 
 ## Notes
 
-- The ngrok URL changes each time you restart ngrok (on the free tier). You will need to update `~/.chatatui.toml` on all client machines when this happens.
+- The ngrok URL changes each time you restart ngrok (on the free tier). When this happens, update `server_addr` on all client machines, and rename the key directory to the new address: `mv ~/.chatatui-keys/abc123.ngrok-free.app ~/.chatatui-keys/def456.ngrok-free.app`.
 - ngrok's free tier displays a browser interstitial for the first HTTP request. This does not affect the TUI client.
 - Registered users and rooms persist across server restarts. You only need to register once per user.

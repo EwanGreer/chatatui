@@ -15,7 +15,7 @@ import (
 	"github.com/spf13/viper"
 )
 
-var cfgFile string
+var cfgFile, userName string
 
 var rootCmd = &cobra.Command{
 	Use:   "chatatui",
@@ -43,7 +43,7 @@ var rootCmd = &cobra.Command{
 	},
 }
 
-// loadConfig returns the client settings from the config file that initConfig read.
+// loadConfig returns the client settings from the config file that initConfig read, and the user's API key.
 func loadConfig() (ui.Config, error) {
 	path := viper.ConfigFileUsed()
 	if path == "" {
@@ -52,14 +52,18 @@ func loadConfig() (ui.Config, error) {
 
 	cfg := ui.Config{
 		ServerAddr: viper.GetString("server_addr"),
-		APIKey:     viper.GetString("api_key"),
+		// For CHATATUI_API_KEY, and for config files from the time when register saved the key there.
+		APIKey: viper.GetString("api_key"),
 	}
 	if cfg.ServerAddr == "" {
 		return ui.Config{}, fmt.Errorf("'server_addr' not set in %s (renamed from 'host') — set it to the server address", path)
 	}
-	// init cannot add a key to a config that exists, so register is the fix until #16 lands.
-	if cfg.APIKey == "" {
-		return ui.Config{}, fmt.Errorf("'api_key' not set in %s — run 'chatatui register <name>' to register", path)
+	if userName != "" || cfg.APIKey == "" {
+		key, err := loadAPIKey(cfg.ServerAddr, userName)
+		if err != nil {
+			return ui.Config{}, err
+		}
+		cfg.APIKey = key
 	}
 	return cfg, nil
 }
@@ -75,6 +79,7 @@ func init() {
 	cobra.OnInitialize(initConfig)
 
 	rootCmd.PersistentFlags().StringVar(&cfgFile, "config", "", "config file (default is $HOME/.chatatui.toml)")
+	rootCmd.Flags().StringVar(&userName, "user", "", "registered user to chat as, if this device has more than one for the server")
 }
 
 func initConfig() {

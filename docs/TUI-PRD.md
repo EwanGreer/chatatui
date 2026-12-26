@@ -135,7 +135,7 @@ The viewport has no focus state. `PgUp` and `PgDn` work from both focus states o
 
 ### 5.1 Registration Screen
 
-Shown on first boot when no `api_key` is present in `~/.chatatui.toml`.
+Shown on first boot when `~/.chatatui-keys/` has no API key for the server.
 
 **Layout:**
 
@@ -167,7 +167,7 @@ Shown on first boot when no `api_key` is present in `~/.chatatui.toml`.
 
 **Behaviour:**
 - Validate on every keystroke (no submit required to see validation state)
-- On success: write `api_key` to `~/.chatatui.toml`, then proceed to room list
+- On success: write the API key to `~/.chatatui-keys/<server>/<name>`, then proceed to room list
 - `Ctrl+C` exits the application from this screen
 
 ### 5.2 Main Layout
@@ -300,11 +300,11 @@ Triggered by `?`. Rendered as a centered modal over the main layout.
 
 ```
 Startup
-├── No api_key in config  ──►  RegistrationScreen
+├── No API key for server ──►  RegistrationScreen
 │     ├── Submit success  ──►  LoadingRooms
 │     └── Ctrl+C          ──►  Exit
 │
-└── api_key present       ──►  LoadingRooms
+└── API key present       ──►  LoadingRooms
       ├── Fetch OK         ──►  RoomList (auto-connect to first room)
       └── Fetch fail       ──►  RoomList (error shown in sidebar)
 
@@ -339,7 +339,7 @@ ChatView
 | Req | Description | PRD ref |
 |-----|-------------|---------|
 | U-01 | First-boot registration screen with live username validation | R-01, R-02 |
-| U-02 | API key written to `~/.chatatui.toml` automatically on registration success | R-03 |
+| U-02 | API key written to `~/.chatatui-keys/<server>/<name>` automatically on registration success | R-03 |
 | U-03 | Subsequent boots skip registration and go straight to room list | R-04 |
 | U-04 | Registration errors shown inline with actionable text (e.g. `"Username taken — choose another"`) | R-05 |
 | U-05 | `chatatui init` interactive CLI wizard: prompts server address and username, calls `POST /register`, writes config | R-06, R-17 |
