@@ -6,23 +6,11 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/EwanGreer/cache"
 	"github.com/redis/go-redis/v9"
 )
 
-type rateLimitEntry struct{}
-
-func (r rateLimitEntry) CacheKey() string    { return "" }
-func (r rateLimitEntry) CachePrefix() string { return "ratelimit:user" }
-
-// RateLimitCache is the subset of cache.RedisCache used by RateLimiter.
-type RateLimitCache interface {
-	Incr(ctx context.Context, key string) (int64, error)
-	Expire(ctx context.Context, key string, ttl time.Duration) (bool, error)
-}
-
 type RateLimiter struct {
-	cache      RateLimitCache
+	client     *redis.Client
 	maxReqs    int64
 	windowSecs int
 }
@@ -42,13 +30,8 @@ func NewRateLimiter(redisURL string, maxReqs, windowSecs int) (*RateLimiter, err
 		return nil, fmt.Errorf("redis connection failed: %w", err)
 	}
 
-	c, err := cache.NewCache[rateLimitEntry](client, time.Duration(windowSecs)*time.Second, nil)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create cache: %w", err)
-	}
-
 	return &RateLimiter{
-		cache:      c,
+		client:     client,
 		maxReqs:    int64(maxReqs),
 		windowSecs: windowSecs,
 	}, nil
@@ -62,7 +45,7 @@ func (rl *RateLimiter) Middleware(next http.Handler) http.Handler {
 			return
 		}
 
-		key := user.ID.String()
+		key := "ratelimit:user:" + user.ID.String()
 
 		allowed, err := rl.isAllowed(r.Context(), key)
 		if err != nil {
@@ -81,17 +64,14 @@ func (rl *RateLimiter) Middleware(next http.Handler) http.Handler {
 }
 
 func (rl *RateLimiter) isAllowed(ctx context.Context, key string) (bool, error) {
-	count, err := rl.cache.Incr(ctx, key)
-	if err != nil {
+	// One transaction: a request that stops between two separate commands leaves a count that never ends and
+	// blocks the user. NX keeps the end time of a running window, and repairs a count that has no end time.
+	tx := rl.client.TxPipeline()
+	count := tx.Incr(ctx, key)
+	tx.ExpireNX(ctx, key, time.Duration(rl.windowSecs)*time.Second)
+	if _, err := tx.Exec(ctx); err != nil {
 		return false, err
 	}
 
-	if count == 1 {
-		_, err := rl.cache.Expire(ctx, key, time.Duration(rl.windowSecs)*time.Second)
-		if err != nil {
-			return false, err
-		}
-	}
-
-	return count <= rl.maxReqs, nil
+	return count.Val() <= rl.maxReqs, nil
 }

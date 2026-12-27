@@ -20,7 +20,6 @@ packages:
       UserStore:
   github.com/EwanGreer/chatatui/internal/middleware:
     interfaces:
-      RateLimitCache:
       UserLookup:
   github.com/EwanGreer/chatatui/internal/server/api:
     interfaces:

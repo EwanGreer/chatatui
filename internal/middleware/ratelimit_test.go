@@ -6,128 +6,69 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
-	"time"
 
-	mocks "github.com/EwanGreer/chatatui/internal/middleware/_mocks"
 	"github.com/EwanGreer/chatatui/internal/repository"
 	"github.com/google/uuid"
+	"github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/mock"
-	"github.com/stretchr/testify/require"
 )
 
-func newRateLimiter(cache RateLimitCache, maxReqs int, windowSecs int) *RateLimiter {
-	return &RateLimiter{cache: cache, maxReqs: int64(maxReqs), windowSecs: windowSecs}
+// fakeRedis answers a transaction without a network, and keeps the commands that it got.
+type fakeRedis struct {
+	count int64
+	err   error
+	got   [][]any
 }
 
-func requestWithUser(userID uuid.UUID) *http.Request {
-	r := httptest.NewRequest(http.MethodGet, "/", nil)
-	user := &repository.User{}
-	user.ID = userID
-	ctx := contextWithUser(r.Context(), user)
-	return r.WithContext(ctx)
+func (f *fakeRedis) DialHook(next redis.DialHook) redis.DialHook          { return next }
+func (f *fakeRedis) ProcessHook(next redis.ProcessHook) redis.ProcessHook { return next }
+func (f *fakeRedis) ProcessPipelineHook(redis.ProcessPipelineHook) redis.ProcessPipelineHook {
+	return func(_ context.Context, cmds []redis.Cmder) error {
+		for _, cmd := range cmds {
+			f.got = append(f.got, cmd.Args())
+			if incr, ok := cmd.(*redis.IntCmd); ok {
+				incr.SetVal(f.count)
+			}
+		}
+		return f.err
+	}
 }
 
-func contextWithUser(ctx context.Context, user *repository.User) context.Context {
-	return context.WithValue(ctx, userContextKey, user)
-}
+func TestRateLimiter(t *testing.T) {
+	user := &repository.User{BaseModel: repository.BaseModel{ID: uuid.New()}}
+	key := "ratelimit:user:" + user.ID.String()
+	// The end time must be in the same transaction as the count: a count without one blocks the user for good.
+	transaction := [][]any{{"multi"}, {"incr", key}, {"expire", key, int64(60), "NX"}, {"exec"}}
+	tests := []struct {
+		name   string
+		user   *repository.User
+		redis  fakeRedis
+		status int
+		sent   [][]any
+	}{
+		{"no user", nil, fakeRedis{count: 11}, http.StatusNoContent, nil},
+		{"at the limit", user, fakeRedis{count: 10}, http.StatusNoContent, transaction},
+		{"over the limit", user, fakeRedis{count: 11}, http.StatusTooManyRequests, transaction},
+		{"redis fails", user, fakeRedis{err: errors.New("redis unavailable")}, http.StatusInternalServerError, transaction},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rl := &RateLimiter{client: redis.NewClient(&redis.Options{}), maxReqs: 10, windowSecs: 60}
+			rl.client.AddHook(&tt.redis)
+			next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
+			r := httptest.NewRequest(http.MethodGet, "/", nil)
+			if tt.user != nil {
+				r = r.WithContext(context.WithValue(r.Context(), userContextKey, tt.user))
+			}
+			w := httptest.NewRecorder()
 
-func okHandler() http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-	})
-}
+			rl.Middleware(next).ServeHTTP(w, r)
 
-func TestRateLimiter_NoUser_PassesThrough(t *testing.T) {
-	cache := mocks.NewMockRateLimitCache(t)
-	rl := newRateLimiter(cache, 10, 60)
-
-	req := httptest.NewRequest(http.MethodGet, "/", nil) // no user in context
-	w := httptest.NewRecorder()
-
-	rl.Middleware(okHandler()).ServeHTTP(w, req)
-
-	assert.Equal(t, http.StatusOK, w.Code)
-}
-
-func TestRateLimiter_FirstRequest_SetsExpiry(t *testing.T) {
-	userID := uuid.New()
-	cache := mocks.NewMockRateLimitCache(t)
-	cache.EXPECT().Incr(mock.Anything, userID.String()).Return(int64(1), nil)
-	cache.EXPECT().Expire(mock.Anything, userID.String(), 60*time.Second).Return(true, nil)
-
-	rl := newRateLimiter(cache, 10, 60)
-
-	w := httptest.NewRecorder()
-	rl.Middleware(okHandler()).ServeHTTP(w, requestWithUser(userID))
-
-	assert.Equal(t, http.StatusOK, w.Code)
-}
-
-func TestRateLimiter_SubsequentRequest_NoExpiry(t *testing.T) {
-	userID := uuid.New()
-	cache := mocks.NewMockRateLimitCache(t)
-	cache.EXPECT().Incr(mock.Anything, userID.String()).Return(int64(5), nil)
-	// Expire must NOT be called when count > 1
-
-	rl := newRateLimiter(cache, 10, 60)
-
-	w := httptest.NewRecorder()
-	rl.Middleware(okHandler()).ServeHTTP(w, requestWithUser(userID))
-
-	assert.Equal(t, http.StatusOK, w.Code)
-}
-
-func TestRateLimiter_AtLimit_Allowed(t *testing.T) {
-	userID := uuid.New()
-	cache := mocks.NewMockRateLimitCache(t)
-	cache.EXPECT().Incr(mock.Anything, userID.String()).Return(int64(10), nil)
-
-	rl := newRateLimiter(cache, 10, 60)
-
-	w := httptest.NewRecorder()
-	rl.Middleware(okHandler()).ServeHTTP(w, requestWithUser(userID))
-
-	assert.Equal(t, http.StatusOK, w.Code)
-}
-
-func TestRateLimiter_ExceedsLimit_Returns429(t *testing.T) {
-	userID := uuid.New()
-	cache := mocks.NewMockRateLimitCache(t)
-	cache.EXPECT().Incr(mock.Anything, userID.String()).Return(int64(11), nil)
-
-	rl := newRateLimiter(cache, 10, 60)
-
-	w := httptest.NewRecorder()
-	rl.Middleware(okHandler()).ServeHTTP(w, requestWithUser(userID))
-
-	assert.Equal(t, http.StatusTooManyRequests, w.Code)
-	assert.Equal(t, "60", w.Header().Get("Retry-After"))
-}
-
-func TestRateLimiter_IncrError_Returns500(t *testing.T) {
-	userID := uuid.New()
-	cache := mocks.NewMockRateLimitCache(t)
-	cache.EXPECT().Incr(mock.Anything, userID.String()).Return(int64(0), errors.New("redis unavailable"))
-
-	rl := newRateLimiter(cache, 10, 60)
-
-	w := httptest.NewRecorder()
-	rl.Middleware(okHandler()).ServeHTTP(w, requestWithUser(userID))
-
-	assert.Equal(t, http.StatusInternalServerError, w.Code)
-}
-
-func TestRateLimiter_ExpireError_Returns500(t *testing.T) {
-	userID := uuid.New()
-	cache := mocks.NewMockRateLimitCache(t)
-	cache.EXPECT().Incr(mock.Anything, userID.String()).Return(int64(1), nil)
-	cache.EXPECT().Expire(mock.Anything, userID.String(), 60*time.Second).Return(false, errors.New("redis unavailable"))
-
-	rl := newRateLimiter(cache, 10, 60)
-
-	w := httptest.NewRecorder()
-	rl.Middleware(okHandler()).ServeHTTP(w, requestWithUser(userID))
-
-	require.Equal(t, http.StatusInternalServerError, w.Code)
+			assert.Equal(t, tt.status, w.Code)
+			assert.Equal(t, tt.sent, tt.redis.got)
+			if tt.status == http.StatusTooManyRequests {
+				assert.Equal(t, "60", w.Header().Get("Retry-After"))
+			}
+		})
+	}
 }

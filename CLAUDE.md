@@ -99,7 +99,7 @@ Cobra commands: `root.go` (TUI client), `init.go`, `register.go`, `serve.go`. `k
 - **github.com/go-chi/chi/v5**: HTTP router
 - **github.com/coder/websocket**: WebSocket library
 - **gorm.io/gorm** + **gorm.io/driver/postgres**: ORM and database
-- **github.com/redis/go-redis/v9** + **github.com/EwanGreer/cache**: rate limiting
+- **github.com/redis/go-redis/v9**: rate limiting
 - **github.com/spf13/cobra** + **github.com/spf13/viper**: CLI and config
 - **github.com/testcontainers/testcontainers-go/modules/postgres**: integration tests
 
