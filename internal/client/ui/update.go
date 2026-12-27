@@ -1,10 +1,10 @@
 package ui
 
 import (
+	"cmp"
 	"context"
 	"maps"
 	"slices"
-	"sort"
 	"time"
 
 	"github.com/charmbracelet/bubbles/viewport"
@@ -25,26 +25,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, tea.Batch(m.fetchRooms(), m.tickCmd())
 
 	case roomsMsg:
-		// Preserve current room index if possible
-		oldSelectedID := ""
+		selectedID := ""
 		if m.roomIndex < len(m.rooms) {
-			oldSelectedID = m.rooms[m.roomIndex].ID
+			selectedID = m.rooms[m.roomIndex].ID
 		}
-
-		sort.Slice(msg, func(i, j int) bool {
-			return msg[i].Name < msg[j].Name
-		})
-		m.rooms, m.err = msg, nil
-
-		// Try to keep the same room selected
-		if oldSelectedID != "" {
-			for i, room := range m.rooms {
-				if room.ID == oldSelectedID {
-					m.roomIndex = i
-					break
-				}
-			}
-		}
+		m.setRooms(msg, selectedID)
+		m.err = nil
 
 		// Only auto-connect on first load (when not connected)
 		if m.connectedTo == "" && len(m.rooms) > 0 {
@@ -54,16 +40,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case roomCreatedMsg:
-		m.rooms = append(m.rooms, Room(msg))
-		sort.Slice(m.rooms, func(i, j int) bool {
-			return m.rooms[i].Name < m.rooms[j].Name
-		})
-		for i, r := range m.rooms {
-			if r.ID == msg.ID {
-				m.roomIndex = i
-				break
-			}
-		}
+		m.setRooms(append(m.rooms, Room(msg)), msg.ID)
 		m.setFocus(focusRooms)
 		m.createRoomInput.Reset()
 		cmd := m.connectToRoom(msg.ID)
@@ -303,6 +280,13 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 
 	return m, tea.Batch(cmds...)
+}
+
+// A room that left the list moves the selection to the first room, so that roomIndex stays inside the list.
+func (m *Model) setRooms(rooms []Room, selectedID string) {
+	slices.SortFunc(rooms, func(a, b Room) int { return cmp.Compare(a.Name, b.Name) })
+	m.rooms = rooms
+	m.roomIndex = max(slices.IndexFunc(rooms, func(r Room) bool { return r.ID == selectedID }), 0)
 }
 
 func (m *Model) shouldSendTyping() bool {

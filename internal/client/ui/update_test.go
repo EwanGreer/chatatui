@@ -126,6 +126,23 @@ func TestMembersPage_ScrollsToTheChosenMember(t *testing.T) {
 	assert.Contains(t, ansi.Strip(m.View()), "Loading...")
 }
 
+func TestRooms_RefreshKeepsTheSelectionInsideTheList(t *testing.T) {
+	enter := tea.KeyMsg{Type: tea.KeyEnter}
+	m := *NewModel(Config{})
+	m, _ = update(t, m, roomsMsg{{ID: "c", Name: "C"}, {ID: "a", Name: "A"}, {ID: "b", Name: "B"}})
+	m.setFocus(focusRooms)
+	m, _ = update(t, m, runes("j"))
+	m, _ = update(t, m, runes("j"))
+
+	m, _ = update(t, m, roomsMsg{{ID: "c", Name: "C"}, {ID: "b", Name: "B"}, {ID: "new", Name: "AA"}, {ID: "a", Name: "A"}})
+	opened, _ := update(t, m, enter)
+	assert.Equal(t, "c", opened.connectedTo, "a new room must not move the selection to another room")
+
+	m, _ = update(t, m, roomsMsg{{ID: "a", Name: "A"}})
+	opened, _ = update(t, m, enter)
+	assert.Equal(t, "a", opened.connectedTo, "a room that is gone must not stay selected")
+}
+
 func TestCreateRoomModal_InputFillsModal(t *testing.T) {
 	m := *NewModel(Config{})
 	m.setFocus(focusCreateRoom)
