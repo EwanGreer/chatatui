@@ -6,7 +6,7 @@ A terminal TUI based real time chat app.
 
 You need:
 
-- [Go](https://go.dev/dl/) 1.26 or later
+- [Go](https://go.dev/dl/) 1.27 or later
 - The address of a chatatui server. If you do not have one, [start a local server](#start-a-local-server) first.
 
 ### 1. Install
