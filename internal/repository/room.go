@@ -7,7 +7,8 @@ import (
 
 type Room struct {
 	BaseModel
-	Name    string
+	Name string
+	// No query loads this field. GORM needs it to create the room_members table.
 	Members []User `gorm:"many2many:room_members;"`
 }
 
@@ -25,7 +26,7 @@ func (r *RoomRepository) Create(room *Room) error {
 
 func (r *RoomRepository) GetByID(id uuid.UUID) (*Room, error) {
 	var room Room
-	err := r.db.Preload("Members").First(&room, "id = ?", id).Error
+	err := r.db.First(&room, "id = ?", id).Error
 	return &room, err
 }
 
@@ -37,8 +38,7 @@ func (r *RoomRepository) GetOrCreateByName(name string) (*Room, error) {
 
 func (r *RoomRepository) List(limit, offset int) ([]Room, error) {
 	var rooms []Room
-	err := r.db.Preload("Members").
-		Order("created_at DESC").
+	err := r.db.Order("created_at DESC").
 		Limit(limit).
 		Offset(offset).
 		Find(&rooms).Error

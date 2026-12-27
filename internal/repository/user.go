@@ -30,7 +30,6 @@ type User struct {
 	// lower(name): "Ewan" and "ewan" are the same handle (docs/PRD.md R-09).
 	Name    string       `gorm:"uniqueIndex:idx_users_name_lower,expression:lower(name)"`
 	APIKey  string       `gorm:"uniqueIndex"`
-	Rooms   []Room       `gorm:"many2many:room_members;"`
 	Profile *UserProfile `gorm:"constraint:OnDelete:CASCADE;"`
 }
 

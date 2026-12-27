@@ -322,21 +322,21 @@ func TestRoomRepository_AddAndRemoveMember(t *testing.T) {
 		t.Fatalf("AddMember: %v", err)
 	}
 
-	got, err := repo.GetByID(r.ID)
+	got, err := repo.Members(r.ID)
 	if err != nil {
-		t.Fatalf("GetByID: %v", err)
+		t.Fatalf("Members: %v", err)
 	}
-	if len(got.Members) != 1 || got.Members[0].ID != u.ID {
-		t.Errorf("expected member alice, got %+v", got.Members)
+	if len(got) != 1 || got[0].ID != u.ID {
+		t.Errorf("expected member alice, got %+v", got)
 	}
 
 	if err := repo.RemoveMember(r.ID, u.ID); err != nil {
 		t.Fatalf("RemoveMember: %v", err)
 	}
 
-	got, _ = repo.GetByID(r.ID)
-	if len(got.Members) != 0 {
-		t.Errorf("expected 0 members after remove, got %d", len(got.Members))
+	got, _ = repo.Members(r.ID)
+	if len(got) != 0 {
+		t.Errorf("expected 0 members after remove, got %d", len(got))
 	}
 }
 
@@ -353,9 +353,9 @@ func TestRoomRepository_AddMember_Idempotent(t *testing.T) {
 		t.Fatalf("duplicate AddMember should be idempotent: %v", err)
 	}
 
-	got, _ := repo.GetByID(r.ID)
-	if len(got.Members) != 1 {
-		t.Errorf("expected 1 member, got %d", len(got.Members))
+	got, _ := repo.Members(r.ID)
+	if len(got) != 1 {
+		t.Errorf("expected 1 member, got %d", len(got))
 	}
 }
 
