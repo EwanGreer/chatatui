@@ -8,6 +8,7 @@ import (
 
 	"charm.land/lipgloss/v2"
 	"github.com/EwanGreer/chatatui/internal/limits"
+	"github.com/EwanGreer/chatatui/internal/server/hub"
 	"github.com/charmbracelet/bubbles/textinput"
 	"github.com/charmbracelet/bubbles/viewport"
 	tea "github.com/charmbracelet/bubbletea"
@@ -118,23 +119,13 @@ type (
 
 // Formatted when drawn, not when received, so a new timezone also changes the times already on screen.
 type incomingMsg struct {
-	wireMessage
+	hub.WireMessage
 	raw string // a frame that is not JSON, shown as it is
 }
 
 type typingMsg string // the name chat shows for the person who is typing
 
-type wireMessage struct {
-	Type        string    `json:"type"`
-	ID          string    `json:"id"`
-	Author      string    `json:"author"`
-	DisplayName string    `json:"display_name"`
-	Color       string    `json:"color"`
-	Content     string    `json:"content"`
-	Timestamp   time.Time `json:"timestamp"`
-}
-
-func (w wireMessage) name() string {
+func shownName(w hub.WireMessage) string {
 	return cmp.Or(clean(w.DisplayName), clean(w.Author))
 }
 
@@ -174,23 +165,10 @@ func NewModel(cfg Config) *Model {
 	}
 }
 
-func (c Config) httpURL(path string) string {
+func (c Config) HTTPURL(path string) string {
 	base := c.ServerAddr
 	if !strings.HasPrefix(base, "http://") && !strings.HasPrefix(base, "https://") {
 		base = "http://" + base
-	}
-	return base + path
-}
-
-func (c Config) wsURL(path string) string {
-	base := c.ServerAddr
-	switch {
-	case strings.HasPrefix(base, "https://"):
-		base = "wss://" + strings.TrimPrefix(base, "https://")
-	case strings.HasPrefix(base, "http://"):
-		base = "ws://" + strings.TrimPrefix(base, "http://")
-	default:
-		base = "ws://" + base
 	}
 	return base + path
 }

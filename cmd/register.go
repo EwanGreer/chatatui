@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"strings"
 
+	"github.com/EwanGreer/chatatui/internal/client/ui"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 )
@@ -30,10 +30,8 @@ var registerCmd = &cobra.Command{
 			os.Exit(1)
 		}
 
-		url := registerURL(host)
-
 		body, _ := json.Marshal(map[string]string{"name": name})
-		resp, err := http.Post(url, "application/json", bytes.NewBuffer(body))
+		resp, err := http.Post(ui.Config{ServerAddr: host}.HTTPURL("/register"), "application/json", bytes.NewBuffer(body))
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "error: request failed: %v\n", err)
 			os.Exit(1)
@@ -67,13 +65,6 @@ var registerCmd = &cobra.Command{
 			fmt.Printf("note: the 'api_key' in %s is still the default — remove it, or start with: chatatui --user %s\n", viper.ConfigFileUsed(), name)
 		}
 	},
-}
-
-func registerURL(host string) string {
-	if !strings.HasPrefix(host, "http://") && !strings.HasPrefix(host, "https://") {
-		host = "http://" + host
-	}
-	return host + "/register"
 }
 
 func init() {

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"charm.land/lipgloss/v2"
+	"github.com/EwanGreer/chatatui/internal/server/hub"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/stretchr/testify/assert"
@@ -24,13 +25,13 @@ func chat(extra ...tea.Msg) []tea.Msg {
 	msgs := []tea.Msg{
 		roomsMsg{{ID: "r1", Name: "General"}, {ID: "r2", Name: "界 room"}},
 		connectedMsg{dial: 1},
-		incomingMsg{wireMessage: wireMessage{
+		incomingMsg{WireMessage: hub.WireMessage{
 			ID: "00", Author: "ewan", Content: "👩‍💻 shipping it", Timestamp: time.Date(2026, 12, 22, 12, 0, 0, 0, time.Local),
 		}},
 	}
 	for i := 1; i <= 24; i++ {
 		prefix := []string{"carl: ", "bob: "}[i%2]
-		msgs = append(msgs, incomingMsg{wireMessage: wireMessage{ID: fmt.Sprintf("%02d", i)}, raw: prefix + strings.Repeat("界", 22)})
+		msgs = append(msgs, incomingMsg{WireMessage: hub.WireMessage{ID: fmt.Sprintf("%02d", i)}, raw: prefix + strings.Repeat("界", 22)})
 	}
 	return append(append(msgs, typingMsg("alice"), runes("hi")), extra...)
 }
@@ -91,7 +92,7 @@ func TestView_AnyWindowSize(t *testing.T) {
 			m := *NewModel(Config{})
 			for _, msg := range append([]tea.Msg{
 				roomsMsg{{ID: "r1", Name: "General"}},
-				incomingMsg{wireMessage: wireMessage{Author: "ewan", Content: "hi"}},
+				incomingMsg{WireMessage: hub.WireMessage{Author: "ewan", Content: "hi"}},
 			}, open...) {
 				m, _ = update(t, m, msg)
 			}
@@ -120,7 +121,7 @@ func TestView_DropsControlCharactersFromServerText(t *testing.T) {
 		tea.WindowSizeMsg{Width: 100, Height: 40},
 		roomsMsg{{ID: "r1", Name: bad}},
 		connectedMsg{dial: 1},
-		typingMsg(wireMessage{Author: bad}.name()),
+		typingMsg(shownName(hub.WireMessage{Author: bad})),
 		profileMsg(profile),
 		membersMsg{profile},
 		profileErrMsg{errors.New(bad)},
@@ -135,8 +136,8 @@ func TestView_DropsControlCharactersFromServerText(t *testing.T) {
 		"main":          m.renderMain(),
 		"members page":  m.renderMembersPage(),
 		"profile page":  m.renderProfilePage(),
-		"chat message":  m.formatMessage(incomingMsg{wireMessage: wireMessage{DisplayName: bad, Content: bad}}),
-		"error message": m.formatMessage(incomingMsg{wireMessage: wireMessage{Type: "error", Content: bad}}),
+		"chat message":  m.formatMessage(incomingMsg{WireMessage: hub.WireMessage{DisplayName: bad, Content: bad}}),
+		"error message": m.formatMessage(incomingMsg{WireMessage: hub.WireMessage{Type: "error", Content: bad}}),
 		"raw frame":     m.formatMessage(incomingMsg{raw: bad}),
 	} {
 		for _, attack := range []string{"\x1b]52;", "\x1b[2J", "\x1bc", "\u009b"} {
@@ -145,7 +146,7 @@ func TestView_DropsControlCharactersFromServerText(t *testing.T) {
 		assert.Contains(t, ansi.Strip(got), "a]52;c;[2Jcz", "%s must still show the rest of the text", name)
 	}
 
-	forged := incomingMsg{wireMessage: wireMessage{Author: "mallory", Content: "hi\n12:00 ewan: x"}}
+	forged := incomingMsg{WireMessage: hub.WireMessage{Author: "mallory", Content: "hi\n12:00 ewan: x"}}
 	assert.NotContains(t, m.formatMessage(forged), "\n", "a message must not fake a second one")
 }
 
@@ -170,7 +171,7 @@ func TestView_WrappedErrorMessageKeepsItsColour(t *testing.T) {
 	m := *NewModel(Config{})
 	// So low that only the last line of the message is in view.
 	m, _ = update(t, m, tea.WindowSizeMsg{Width: 80, Height: 14})
-	m, _ = update(t, m, incomingMsg{wireMessage: wireMessage{Type: "error", Content: strings.Repeat("slow down ", 20)}})
+	m, _ = update(t, m, incomingMsg{WireMessage: hub.WireMessage{Type: "error", Content: strings.Repeat("slow down ", 20)}})
 
 	last := strings.Split(m.viewport.View(), "\n")[0]
 	require.Contains(t, ansi.Strip(last), "slow down")

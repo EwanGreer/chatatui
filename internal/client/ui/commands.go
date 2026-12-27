@@ -25,65 +25,20 @@ func (m Model) Init() tea.Cmd {
 
 func (m Model) fetchRooms() tea.Cmd {
 	return func() tea.Msg {
-		url := m.config.httpURL("/rooms")
-
-		req, err := http.NewRequest("GET", url, nil)
-		if err != nil {
-			return errMsg(err)
-		}
-		req.Header.Set("Authorization", m.config.APIKey)
-
-		resp, err := http.DefaultClient.Do(req)
-		if err != nil {
-			return errMsg(err)
-		}
-		defer func() { _ = resp.Body.Close() }()
-
-		if resp.StatusCode != http.StatusOK {
-			return errMsg(fmt.Errorf("server returned %d", resp.StatusCode))
-		}
-
 		var rooms []Room
-		if err := json.NewDecoder(resp.Body).Decode(&rooms); err != nil {
+		if err := m.apiRequest(http.MethodGet, "/rooms", nil, &rooms); err != nil {
 			return errMsg(err)
 		}
-
 		return roomsMsg(rooms)
 	}
 }
 
 func (m Model) createRoom(name string) tea.Cmd {
 	return func() tea.Msg {
-		url := m.config.httpURL("/rooms")
-
-		payload := map[string]string{"name": name}
-		body, err := json.Marshal(payload)
-		if err != nil {
-			return errMsg(err)
-		}
-
-		req, err := http.NewRequest("POST", url, bytes.NewBuffer(body))
-		if err != nil {
-			return errMsg(err)
-		}
-		req.Header.Set("Authorization", m.config.APIKey)
-		req.Header.Set("Content-Type", "application/json")
-
-		resp, err := http.DefaultClient.Do(req)
-		if err != nil {
-			return errMsg(err)
-		}
-		defer func() { _ = resp.Body.Close() }()
-
-		if resp.StatusCode != http.StatusCreated {
-			return errMsg(fmt.Errorf("server returned %d", resp.StatusCode))
-		}
-
 		var room Room
-		if err := json.NewDecoder(resp.Body).Decode(&room); err != nil {
+		if err := m.apiRequest(http.MethodPost, "/rooms", map[string]string{"name": name}, &room); err != nil {
 			return errMsg(err)
 		}
-
 		return roomCreatedMsg(room)
 	}
 }
@@ -120,7 +75,7 @@ func (m Model) fetchMembers(roomID string) tea.Cmd {
 
 func (m Model) watchPresence(ctx context.Context, roomID string) tea.Cmd {
 	return func() tea.Msg {
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, m.config.httpURL("/rooms/"+roomID+"/presence"), nil)
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, m.config.HTTPURL("/rooms/"+roomID+"/presence"), nil)
 		if err != nil {
 			return presenceEnded(ctx, err)
 		}
@@ -174,7 +129,7 @@ func (m Model) apiRequest(method, path string, body, out any) error {
 		reqBody = bytes.NewReader(data)
 	}
 
-	req, err := http.NewRequest(method, m.config.httpURL(path), reqBody)
+	req, err := http.NewRequest(method, m.config.HTTPURL(path), reqBody)
 	if err != nil {
 		return err
 	}
@@ -187,7 +142,7 @@ func (m Model) apiRequest(method, path string, body, out any) error {
 	}
 	defer func() { _ = resp.Body.Close() }()
 
-	if resp.StatusCode != http.StatusOK {
+	if resp.StatusCode >= http.StatusMultipleChoices {
 		// The server's message names the field that is wrong, so show it and not only the status code.
 		var apiErr struct {
 			Error string `json:"error"`
@@ -224,10 +179,7 @@ func (m *Model) connectToRoom(roomID string) tea.Cmd {
 			_ = old.Close(websocket.StatusNormalClosure, "switching rooms")
 		}
 
-		url := m.config.wsURL("/ws/" + roomID)
-
-		ctx := context.Background()
-		conn, resp, err := websocket.Dial(ctx, url, &websocket.DialOptions{
+		conn, resp, err := websocket.Dial(context.Background(), m.config.HTTPURL("/ws/"+roomID), &websocket.DialOptions{
 			HTTPHeader: http.Header{
 				"Authorization": []string{m.config.APIKey},
 			},
@@ -252,12 +204,12 @@ func listen(dial int, conn *websocket.Conn) tea.Cmd {
 			return connMsg{dial: dial}
 		}
 
-		var wire wireMessage
+		var wire hub.WireMessage
 		if err := json.Unmarshal(data, &wire); err == nil {
-			if wire.Type == hub.MessageTypeTyping.String() {
-				return connMsg{dial: dial, msg: typingMsg(wire.name())}
+			if wire.Type == hub.MessageTypeTyping {
+				return connMsg{dial: dial, msg: typingMsg(shownName(wire))}
 			}
-			return connMsg{dial: dial, msg: incomingMsg{wireMessage: wire}}
+			return connMsg{dial: dial, msg: incomingMsg{WireMessage: wire}}
 		}
 
 		return connMsg{dial: dial, msg: incomingMsg{raw: string(data)}}
@@ -267,20 +219,6 @@ func listen(dial int, conn *websocket.Conn) tea.Cmd {
 func sendMessageCmd(conn *websocket.Conn, text string) tea.Cmd {
 	return func() tea.Msg {
 		if err := conn.Write(context.Background(), websocket.MessageText, []byte(text)); err != nil {
-			return errMsg(err)
-		}
-		return nil
-	}
-}
-
-func sendTypingCmd(conn *websocket.Conn) tea.Cmd {
-	return func() tea.Msg {
-		msg := &hub.WireMessage{Type: hub.MessageTypeTyping}
-		data, err := msg.Marshal()
-		if err != nil {
-			return errMsg(err)
-		}
-		if err := conn.Write(context.Background(), websocket.MessageText, data); err != nil {
 			return errMsg(err)
 		}
 		return nil

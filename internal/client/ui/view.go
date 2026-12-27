@@ -112,11 +112,11 @@ func (m Model) renderMain() string {
 	var stateIndicator string
 	switch m.state {
 	case connStateConnected:
-		stateIndicator = styleStateConnected.Render(" ●")
+		stateIndicator = styleSuccess.Render(" ●")
 	case connStateConnecting:
-		stateIndicator = styleStateConnecting.Render(" ●")
+		stateIndicator = styleWarning.Render(" ●")
 	case connStateDisconnected:
-		stateIndicator = styleStateDisconnected.Render(" ●")
+		stateIndicator = styleError.Render(" ●")
 	}
 	header := headerStyle.Render(title + stateIndicator)
 
@@ -152,12 +152,12 @@ func (m *Model) updateViewportContent() {
 func (m Model) renderCreateRoomModal() string {
 	return styleModal.Render(lipgloss.JoinVertical(
 		lipgloss.Left,
-		styleModalTitle.Render("Create New Room"),
+		styleAccent.Render("Create New Room"),
 		"",
 		m.createRoomInput.View(),
 		"",
-		styleHelpKey.Render("enter")+styleHelpDesc.Render(" create • ")+
-			styleHelpKey.Render("esc")+styleHelpDesc.Render(" cancel"),
+		styleAccent.Render("enter")+styleMuted.Render(" create • ")+
+			styleAccent.Render("esc")+styleMuted.Render(" cancel"),
 	))
 }
 
@@ -172,7 +172,7 @@ func placeOver(bg, fg string) string {
 }
 
 func (m Model) renderProfilePage() string {
-	rows := []string{styleModalTitle.Render("Your Profile"), m.profileSummary(m.profile, m.config.APIKey), ""}
+	rows := []string{styleAccent.Render("Your Profile"), m.profileSummary(m.profile, m.config.APIKey), ""}
 	for i, f := range profileFields {
 		labelStyle := styleMuted
 		if i == m.profileIndex {
@@ -184,7 +184,7 @@ func (m Model) renderProfilePage() string {
 		}
 		rows = append(rows, row)
 	}
-	rows = append(rows, "", m.profileStatus, styleModalHelp.Render("Tab/↑/↓ to move, Enter to save, Esc to go back"))
+	rows = append(rows, "", m.profileStatus, styleMuted.Render("Tab/↑/↓ to move, Enter to save, Esc to go back"))
 
 	page := stylePage.Width(62).Render(lipgloss.JoinVertical(lipgloss.Left, rows...))
 	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, page)
@@ -249,8 +249,8 @@ func (m Model) renderMembersPage() string {
 		lipgloss.NewStyle().Width(layoutProfileLabelWidth+layoutProfileInputWidth).Render(strings.Join(detail, "\n")),
 	)
 	page := stylePage.Render(lipgloss.JoinVertical(lipgloss.Left,
-		styleModalTitle.Render("Members of "+clean(m.memberRoom.Name)), "", body, "",
-		m.profileStatus, styleModalHelp.Render("↑/↓ to choose, Esc to go back"),
+		styleAccent.Render("Members of "+clean(m.memberRoom.Name)), "", body, "",
+		m.profileStatus, styleMuted.Render("↑/↓ to choose, Esc to go back"),
 	))
 	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, page)
 }
@@ -323,10 +323,10 @@ func (m Model) renderHelp() string {
 
 	var items []string
 	for _, k := range keys {
-		items = append(items, styleHelpKey.Render(k.key)+" "+styleHelpDesc.Render(k.desc))
+		items = append(items, styleAccent.Render(k.key)+" "+styleMuted.Render(k.desc))
 	}
 
-	sep := styleHelpDesc.Render(" • ")
+	sep := styleMuted.Render(" • ")
 
 	var result strings.Builder
 	for i, item := range items {
@@ -360,10 +360,10 @@ func (m Model) formatMessage(msg incomingMsg) string {
 
 	ts := msg.Timestamp.In(m.location).Format("15:04")
 
-	if msg.Type == hub.MessageTypeError.String() {
+	if msg.Type == hub.MessageTypeError {
 		return styleError.Italic(true).Render(fmt.Sprintf("%s ! %s", ts, clean(msg.Content)))
 	}
 
-	name := lipgloss.NewStyle().Foreground(lipgloss.Color(msg.Color)).Render(msg.name())
+	name := lipgloss.NewStyle().Foreground(lipgloss.Color(msg.Color)).Render(shownName(msg.WireMessage))
 	return fmt.Sprintf("%s %s: %s", ts, name, clean(msg.Content))
 }

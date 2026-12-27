@@ -3,10 +3,12 @@ package ui
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"maps"
 	"slices"
 	"time"
 
+	"github.com/EwanGreer/chatatui/internal/server/hub"
 	"github.com/charmbracelet/bubbles/viewport"
 	tea "github.com/charmbracelet/bubbletea"
 )
@@ -75,7 +77,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return next, tea.Batch(cmd, listen(msg.dial, m.conn))
 
 	case incomingMsg:
-		delete(m.typingUsers, msg.name())
+		delete(m.typingUsers, shownName(msg.WireMessage))
 		atBottom := m.viewport.AtBottom()
 		m.addMessage(msg)
 		m.updateViewportContent()
@@ -235,7 +237,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// box. Debounced to at most once every 2 seconds.
 			if m.shouldSendTyping() {
 				m.lastTypingSent = time.Now()
-				cmds = append(cmds, sendTypingCmd(m.conn))
+				cmds = append(cmds, sendMessageCmd(m.conn, fmt.Sprintf(`{"type":%q}`, hub.MessageTypeTyping)))
 			}
 		}
 

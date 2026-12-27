@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"charm.land/lipgloss/v2"
+	"github.com/EwanGreer/chatatui/internal/server/hub"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/coder/websocket"
@@ -126,6 +127,23 @@ func TestMembersPage_ScrollsToTheChosenMember(t *testing.T) {
 	assert.Contains(t, ansi.Strip(m.View()), "Loading...")
 }
 
+func TestRooms_CreateAndShowServerError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			w.WriteHeader(http.StatusCreated)
+			_, _ = io.WriteString(w, `{"id":"r1","name":"General"}`)
+			return
+		}
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = io.WriteString(w, `{"error":"invalid api key","code":"INVALID_API_KEY"}`)
+	}))
+	defer srv.Close()
+	m := NewModel(Config{ServerAddr: srv.URL})
+
+	assert.Equal(t, roomCreatedMsg{ID: "r1", Name: "General"}, m.createRoom("General")())
+	assert.EqualError(t, m.fetchRooms()().(error), "invalid api key", "README.md explains this text")
+}
+
 func TestRooms_RefreshKeepsTheSelectionInsideTheList(t *testing.T) {
 	enter := tea.KeyMsg{Type: tea.KeyEnter}
 	m := *NewModel(Config{})
@@ -168,7 +186,7 @@ func TestAddMessage_OrdersByIDAndDropsRepeats(t *testing.T) {
 	m := NewModel(Config{})
 	// ids[2] arrives live before the history that repeats it, and ids[4] overtakes ids[3].
 	for _, i := range []int{2, 0, 1, 2, 4, 3} {
-		m.addMessage(incomingMsg{wireMessage: wireMessage{ID: ids[i]}, raw: ids[i]})
+		m.addMessage(incomingMsg{WireMessage: hub.WireMessage{ID: ids[i]}, raw: ids[i]})
 	}
 	m.addMessage(incomingMsg{raw: "error"})
 
@@ -182,7 +200,7 @@ func TestAddMessage_OrdersByIDAndDropsRepeats(t *testing.T) {
 func TestMessages_ShowAuthorProfileInViewerTimezone(t *testing.T) {
 	m := *NewModel(Config{})
 	m, _ = update(t, m, tea.WindowSizeMsg{Width: 100, Height: 40})
-	m, _ = update(t, m, incomingMsg{wireMessage: wireMessage{
+	m, _ = update(t, m, incomingMsg{WireMessage: hub.WireMessage{
 		Type: "chat", ID: "01", Author: "ewan", DisplayName: "Ewan G", Color: "#ff8800",
 		Content: "hi", Timestamp: time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC),
 	}})

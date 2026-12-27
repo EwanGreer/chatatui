@@ -35,22 +35,14 @@ var (
 	styleSuccess = lipgloss.NewStyle().Foreground(colorSuccess)
 	styleMuted   = lipgloss.NewStyle().Foreground(colorMuted)
 	styleBold    = lipgloss.NewStyle().Bold(true)
-
-	styleTyping   = lipgloss.NewStyle().Foreground(colorMuted).Italic(true).PaddingLeft(1)
-	styleHelpKey  = lipgloss.NewStyle().Foreground(colorFocus).Bold(true)
-	styleHelpDesc = lipgloss.NewStyle().Foreground(colorMuted)
-
-	styleStateConnected    = lipgloss.NewStyle().Foreground(colorSuccess)
-	styleStateConnecting   = lipgloss.NewStyle().Foreground(colorWarning)
-	styleStateDisconnected = lipgloss.NewStyle().Foreground(colorError)
+	styleAccent  = lipgloss.NewStyle().Foreground(colorFocus).Bold(true)
+	styleTyping  = lipgloss.NewStyle().Foreground(colorMuted).Italic(true).PaddingLeft(1)
 
 	styleModal = lipgloss.NewStyle().
 			Border(lipgloss.RoundedBorder()).
 			BorderForeground(colorMuted).
 			Padding(1, 2).
 			Width(42)
-	styleModalTitle = lipgloss.NewStyle().Foreground(colorFocus).Bold(true)
-	styleModalHelp  = lipgloss.NewStyle().Foreground(colorMuted)
 
 	stylePage = lipgloss.NewStyle().
 			Border(lipgloss.RoundedBorder()).

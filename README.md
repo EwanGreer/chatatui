@@ -68,7 +68,7 @@ The bar at the bottom shows the keys. The letter keys, such as `n` for a new roo
 
 If the room list shows an error:
 
-- `server returned 401`: the server does not know your API key. Do step 3 again.
+- `invalid api key`: the server does not know your API key. Do step 3 again.
 - `connection refused`: no server answers at `server_addr`. Make sure that the address is correct and that the server is on.
 
 ## Start a local server

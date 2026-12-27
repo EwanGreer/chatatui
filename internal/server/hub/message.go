@@ -14,10 +14,6 @@ const (
 	MessageTypeError  MessageType = "error"
 )
 
-func (m MessageType) String() string {
-	return string(m)
-}
-
 type WireMessage struct {
 	Type        MessageType `json:"type"`
 	ID          string      `json:"id"`
