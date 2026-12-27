@@ -1,4 +1,4 @@
-package cmd
+package keys
 
 import (
 	"fmt"
@@ -18,7 +18,7 @@ func keyDir(server string) (string, error) {
 	return filepath.Join(home, ".chatatui-keys", serverDirName.Replace(server)), err
 }
 
-func saveAPIKey(server, user, apiKey string) (string, error) {
+func Save(server, user, apiKey string) (string, error) {
 	dir, err := keyDir(server)
 	if err != nil {
 		return "", err
@@ -30,7 +30,7 @@ func saveAPIKey(server, user, apiKey string) (string, error) {
 	return path, os.WriteFile(path, []byte(apiKey+"\n"), 0o600)
 }
 
-func loadAPIKey(server, user string) (string, error) {
+func Load(server, user string) (string, error) {
 	dir, err := keyDir(server)
 	if err != nil {
 		return "", err

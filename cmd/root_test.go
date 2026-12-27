@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/EwanGreer/chatatui/internal/client/keys"
 	"github.com/EwanGreer/chatatui/internal/client/ui"
 	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
@@ -98,10 +99,10 @@ func TestLoadConfig_SelectsUser(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			useConfig(t, fmt.Sprintf("server_addr = %q\napi_key = %q\n", server, tt.apiKey))
 			userName = tt.user
-			_, err := saveAPIKey("localhost:8080", "dave", "key-for-another-server")
+			_, err := keys.Save("localhost:8080", "dave", "key-for-another-server")
 			require.NoError(t, err)
 			for _, name := range tt.registered {
-				_, err := saveAPIKey(server, name, name+"-key")
+				_, err := keys.Save(server, name, name+"-key")
 				require.NoError(t, err)
 			}
 

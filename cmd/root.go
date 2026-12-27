@@ -9,6 +9,7 @@ import (
 	"log"
 	"os"
 
+	"github.com/EwanGreer/chatatui/internal/client/keys"
 	"github.com/EwanGreer/chatatui/internal/client/ui"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/spf13/cobra"
@@ -59,7 +60,7 @@ func loadConfig() (ui.Config, error) {
 		return ui.Config{}, fmt.Errorf("'server_addr' not set in %s (renamed from 'host') — set it to the server address", path)
 	}
 	if userName != "" || cfg.APIKey == "" {
-		key, err := loadAPIKey(cfg.ServerAddr, userName)
+		key, err := keys.Load(cfg.ServerAddr, userName)
 		if err != nil {
 			return ui.Config{}, err
 		}

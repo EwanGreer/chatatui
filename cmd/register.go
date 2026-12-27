@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 
+	"github.com/EwanGreer/chatatui/internal/client/keys"
 	"github.com/EwanGreer/chatatui/internal/client/ui"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
@@ -53,7 +54,7 @@ var registerCmd = &cobra.Command{
 			os.Exit(1)
 		}
 
-		path, err := saveAPIKey(host, name, result.APIKey)
+		path, err := keys.Save(host, name, result.APIKey)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "error: failed to save api_key: %v\n", err)
 			fmt.Fprintf(os.Stderr, "your api_key: %s\n", result.APIKey)

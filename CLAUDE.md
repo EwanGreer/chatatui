@@ -85,11 +85,12 @@ Start a throwaway container with `docker run --rm` and end it with `docker stop`
 ### Rate limit (`internal/ratelimit/`)
 - **fixed_window.go**: in-memory fixed-window limiter; the WebSocket handler gives each connection its own one, through the `hub.MessageLimiter` interface
 
-### Client (`internal/client/ui/`)
-Bubble Tea model (`model.go`), commands (`commands.go`), update (`update.go`), view (`view.go`), styles (`styles.go`)
+### Client (`internal/client/`)
+- **ui/**: Bubble Tea model (`model.go`), commands (`commands.go`), update (`update.go`), view (`view.go`), styles (`styles.go`)
+- **keys/**: saves and loads the API keys on the device
 
 ### CLI (`cmd/`)
-Cobra commands: `root.go` (TUI client), `init.go`, `register.go`, `serve.go`. `keys.go` saves and loads API keys.
+Cobra commands: `root.go` (TUI client), `init.go`, `register.go`, `serve.go`
 
 ## Key Dependencies
 
