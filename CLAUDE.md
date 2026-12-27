@@ -68,7 +68,6 @@ Start a throwaway container with `docker run --rm` and end it with `docker stop`
   - `room.go`: per-room client management and message broadcast
   - `client.go`: WebSocket read/write pumps per connection
   - `message.go`: wire message types
-  - `broadcast_pool.go`: worker pool fan-out for large rooms
 
 ### Service (`internal/service/`)
 - **chat.go**: business logic (rooms, members, message history, persistence)

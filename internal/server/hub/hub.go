@@ -44,18 +44,14 @@ func (h *Hub) Join(roomID uuid.UUID, c *Client) *Room {
 
 func (h *Hub) Leave(room *Room, c *Client) {
 	h.mu.Lock()
-	empty := room.Remove(c) == 0
-	if empty {
+	defer h.mu.Unlock()
+
+	if room.Remove(c) == 0 {
 		delete(h.Rooms, room.ID)
 	}
 	h.online[c.UserID]--
 	if h.online[c.UserID] == 0 {
 		delete(h.online, c.UserID)
-	}
-	h.mu.Unlock()
-
-	if empty {
-		room.Shutdown()
 	}
 }
 
@@ -81,13 +77,6 @@ func (h *Hub) Broadcast(msg []byte, sender *Client) {
 	}
 }
 
-// Shutdown gracefully shuts down all rooms and their worker pools
 func (h *Hub) Shutdown() {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-
 	close(h.done)
-	for _, room := range h.Rooms {
-		room.Shutdown()
-	}
 }

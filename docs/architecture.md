@@ -39,13 +39,13 @@ sequenceDiagram
     Note over Client,DB: Sending Messages
     Client->>Room: Send message (WebSocket)
     Room->>DB: Create message
-    Room->>Room: Broadcast to other clients (worker pool)
+    Room->>Room: Broadcast to other clients
     Room-->>Client: Message (to other clients)
 
     Note over Client,DB: Disconnect
     Client->>API: Close WebSocket
     API->>Hub: Leave(room, client)
-    Hub->>Hub: Last client gone: delete room, stop its worker pool
+    Hub->>Hub: Last client gone: delete room
 ```
 
 ## Components

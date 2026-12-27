@@ -9,31 +9,18 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Ten clients is the room's pool threshold, so joining that many also starts its broadcast pool.
-func joinClients(h *Hub, roomID uuid.UUID, n int) (*Room, []*Client) {
-	var room *Room
-	clients := make([]*Client, n)
-	for i := range clients {
-		clients[i] = NewClient(nil, uuid.New(), roomID, "u")
-		room = h.Join(roomID, clients[i])
-	}
-	return room, clients
-}
-
-func TestHub_LastLeaveRemovesRoomAndStopsPool(t *testing.T) {
+func TestHub_LastLeaveRemovesRoom(t *testing.T) {
 	h := NewHub()
 	roomID := uuid.New()
+	first, last := NewClient(nil, uuid.New(), roomID, "u"), NewClient(nil, uuid.New(), roomID, "u")
+	room := h.Join(roomID, first)
+	h.Join(roomID, last)
 
-	room, clients := joinClients(h, roomID, 10)
-	require.NotNil(t, room.broadcastPool)
+	h.Leave(room, first)
+	assert.Same(t, room, h.Rooms[roomID])
 
-	for _, c := range clients {
-		h.Leave(room, c)
-	}
-
+	h.Leave(room, last)
 	assert.Empty(t, h.Rooms)
-	assert.Nil(t, room.broadcastPool)
-	assert.NotSame(t, room, h.Join(roomID, NewClient(nil, uuid.New(), roomID, "u")))
 }
 
 func TestHub_ConcurrentJoinLeaveNeverStrandsClient(t *testing.T) {
@@ -58,20 +45,6 @@ func TestHub_ConcurrentJoinLeaveNeverStrandsClient(t *testing.T) {
 	}
 	wg.Wait()
 
-	assert.Empty(t, h.Rooms)
-}
-
-func TestHub_LeaveAfterShutdownDoesNotPanic(t *testing.T) {
-	h := NewHub()
-	room, clients := joinClients(h, uuid.New(), 10)
-
-	h.Shutdown()
-
-	assert.NotPanics(t, func() {
-		for _, c := range clients {
-			h.Leave(room, c)
-		}
-	})
 	assert.Empty(t, h.Rooms)
 }
 

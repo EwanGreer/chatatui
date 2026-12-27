@@ -6,7 +6,7 @@ Chatatui is a terminal-based real-time chat application. Users connect via a TUI
 
 **Deployment models:** Self-hosted (single binary + Postgres + Redis) and managed/hosted.
 
-**Current state:** Functional prototype. Users can register (out-of-band), join rooms, send/receive messages with typing indicators, and auto-reconnect on disconnect. Core infrastructure exists (auth, rate limiting, broadcast pool, Docker Compose) but several foundational pieces are missing or incomplete.
+**Current state:** Functional prototype. Users can register (out-of-band), join rooms, send/receive messages with typing indicators, and auto-reconnect on disconnect. Core infrastructure exists (auth, rate limiting, Docker Compose) but several foundational pieces are missing or incomplete.
 
 ---
 
@@ -16,7 +16,7 @@ Chatatui is a terminal-based real-time chat application. Users connect via a TUI
 
 | Area | Status | Notes |
 |------|--------|-------|
-| WebSocket messaging | Working | JSON wire protocol, read/write pumps, broadcast pool for 10+ clients |
+| WebSocket messaging | Working | JSON wire protocol, read/write pumps |
 | Room list & join | Working | `GET /rooms`, auto-join first room, manual join via sidebar |
 | Room creation | Working | `POST /rooms` from TUI modal, `n` key |
 | Typing indicators | Working | Debounced send (2s), 4s expiry, broadcast to room |
@@ -143,7 +143,7 @@ Phase 0 is the immediate priority. Everything here should be completed before mo
 
 | Req | Description |
 |-----|-------------|
-| R-23 | Unit tests for hub, room, client, and broadcast pool |
+| R-23 | Unit tests for hub, room, and client |
 | R-24 | Integration tests for all HTTP endpoints (register, rooms CRUD) |
 | R-25 | Integration tests for WebSocket flow (connect, send, receive, history, typing) |
 | R-26 | Repository layer tests against a real database (not mocks) |
@@ -266,7 +266,7 @@ The existing `TODO.md` has items that overlap with this PRD. Once this PRD is ac
 
 | # | Question | Context |
 |---|----------|---------|
-| Q1 | Should rooms have a max member limit? | Broadcast pool scales, but very large rooms may need different UX (no typing indicators, paginated member list) |
+| Q1 | Should rooms have a max member limit? | Broadcast scales, but very large rooms may need different UX (no typing indicators, paginated member list) |
 | Q2 | Direct messages — separate concept or just a 2-person room? | Affects schema and UX. DMs-as-rooms is simpler but may feel wrong in the room list |
 | Q3 | Should the managed offering require account creation beyond the API key? | Email/password auth, OAuth, or keep it API-key-only? |
 | Q4 | Message retention policy? | Relevant for self-hosters with limited storage and for any managed offering |
